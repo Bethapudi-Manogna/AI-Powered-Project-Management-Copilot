@@ -1,0 +1,540 @@
+{
+  "experiment": "Phase 4 Improved (v2): Prediction-Time NLP + Causal Historical Features + Calibration",
+  "dataset": "JOSSE Raw Jira CSVs (Spring, JBoss, Apache ASF)",
+  "target_definition": "is_effort_overrun = 1 if Time Spent > Original Estimate else 0",
+  "random_state": 42,
+  "generated_at_utc": "2026-12-07T14:16:02.587193+00:00",
+  "feature_count": 22,
+  "features": [
+    "planned_hours",
+    "log_planned_hours",
+    "priority_level",
+    "dependency_count",
+    "title_char_len",
+    "title_word_count",
+    "description_char_len",
+    "description_word_count",
+    "has_description",
+    "has_assignee",
+    "created_dayofweek",
+    "created_month",
+    "nlp_uncertainty_count",
+    "nlp_has_code_trace",
+    "nlp_question_count",
+    "nlp_tfidf_risk_score",
+    "hist_proj_open_load_30d",
+    "hist_assignee_open_load_30d",
+    "hist_proj_resolved_overrun_rate",
+    "hist_assignee_resolved_overrun_rate",
+    "planned_hours_vs_proj_ratio",
+    "hist_proj_prior_count_log"
+  ],
+  "excluded_leaking_columns": [
+    "Time Spent",
+    "\u03a3 Time Spent",
+    "Remaining Estimate",
+    "Work Ratio",
+    "Resolved",
+    "Updated",
+    "Last Viewed",
+    "Resolution",
+    "Status",
+    "Log Work",
+    "Comment",
+    "Fix Version/s",
+    "Votes",
+    "Attachment",
+    "Custom field (Days since last comment)",
+    "Custom field (First Response Date)",
+    "Custom field (Last commented by a User)",
+    "Custom field (Last updater)",
+    "Custom field (Actual Story Points)",
+    "Custom field (Pull Request URL)"
+  ],
+  "splits": {
+    "strategy": "Chronological split ordered by Jira issue Created UTC timestamp",
+    "train": {
+      "rows": 2833,
+      "overrun_rate": 0.2323,
+      "min_created": "2004-05-13T07:51:00+00:00",
+      "max_created": "2011-09-21T09:02:00+00:00"
+    },
+    "validation": {
+      "rows": 607,
+      "overrun_rate": 0.2306,
+      "min_created": "2011-09-22T08:19:00+00:00",
+      "max_created": "2014-01-06T19:42:00+00:00"
+    },
+    "test": {
+      "rows": 608,
+      "overrun_rate": 0.2697,
+      "min_created": "2014-01-09T23:14:00+00:00",
+      "max_created": "2019-12-06T13:52:00+00:00"
+    }
+  },
+  "selection_criterion": "Validation ROC-AUC (tie-breaker: Validation PR-AUC); calibration by Validation Brier Score; threshold maximizing Validation F1 with Specificity >= 0.60",
+  "selected_model": "LogisticRegression",
+  "selected_threshold": 0.23,
+  "baselines": {
+    "DummyMajority": {
+      "validation": {
+        "threshold": 0.5,
+        "accuracy": 0.7694,
+        "precision": 0.0,
+        "recall": 0.0,
+        "specificity": 1.0,
+        "false_positive_rate": 0.0,
+        "f1_score": 0.0,
+        "roc_auc": 0.5,
+        "pr_auc": 0.2306,
+        "brier_score": 0.2306,
+        "confusion_matrix": [
+          [
+            467,
+            0
+          ],
+          [
+            140,
+            0
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.5,
+        "accuracy": 0.7303,
+        "precision": 0.0,
+        "recall": 0.0,
+        "specificity": 1.0,
+        "false_positive_rate": 0.0,
+        "f1_score": 0.0,
+        "roc_auc": 0.5,
+        "pr_auc": 0.2697,
+        "brier_score": 0.2697,
+        "confusion_matrix": [
+          [
+            444,
+            0
+          ],
+          [
+            164,
+            0
+          ]
+        ]
+      }
+    },
+    "DummyStratified": {
+      "validation": {
+        "threshold": 0.5,
+        "accuracy": 0.6606,
+        "precision": 0.28,
+        "recall": 0.3,
+        "specificity": 0.7687,
+        "false_positive_rate": 0.2313,
+        "f1_score": 0.2897,
+        "roc_auc": 0.5344,
+        "pr_auc": 0.2454,
+        "brier_score": 0.3394,
+        "confusion_matrix": [
+          [
+            359,
+            108
+          ],
+          [
+            98,
+            42
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.5,
+        "accuracy": 0.625,
+        "precision": 0.2867,
+        "recall": 0.2622,
+        "specificity": 0.759,
+        "false_positive_rate": 0.241,
+        "f1_score": 0.2739,
+        "roc_auc": 0.5106,
+        "pr_auc": 0.2742,
+        "brier_score": 0.375,
+        "confusion_matrix": [
+          [
+            337,
+            107
+          ],
+          [
+            121,
+            43
+          ]
+        ]
+      }
+    },
+    "PlannedHoursBaseline": {
+      "validation": {
+        "threshold": 0.24,
+        "accuracy": 0.7249,
+        "precision": 0.2453,
+        "recall": 0.0929,
+        "specificity": 0.9143,
+        "false_positive_rate": 0.0857,
+        "f1_score": 0.1347,
+        "roc_auc": 0.5539,
+        "pr_auc": 0.2561,
+        "brier_score": 0.1772,
+        "confusion_matrix": [
+          [
+            427,
+            40
+          ],
+          [
+            127,
+            13
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.24,
+        "accuracy": 0.676,
+        "precision": 0.1765,
+        "recall": 0.0549,
+        "specificity": 0.9054,
+        "false_positive_rate": 0.0946,
+        "f1_score": 0.0837,
+        "roc_auc": 0.4493,
+        "pr_auc": 0.2451,
+        "brier_score": 0.1987,
+        "confusion_matrix": [
+          [
+            402,
+            42
+          ],
+          [
+            155,
+            9
+          ]
+        ]
+      }
+    }
+  },
+  "models": {
+    "LogisticRegression": {
+      "best_params": {
+        "C": 0.02,
+        "class_weight": null
+      },
+      "calibration_method": "uncalibrated",
+      "uncalibrated_val_brier": 0.1671,
+      "validation": {
+        "threshold": 0.23,
+        "accuracy": 0.654,
+        "precision": 0.3451,
+        "recall": 0.5571,
+        "specificity": 0.6831,
+        "false_positive_rate": 0.3169,
+        "f1_score": 0.4262,
+        "roc_auc": 0.6613,
+        "pr_auc": 0.3975,
+        "brier_score": 0.1671,
+        "confusion_matrix": [
+          [
+            319,
+            148
+          ],
+          [
+            62,
+            78
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.23,
+        "accuracy": 0.4211,
+        "precision": 0.2864,
+        "recall": 0.7683,
+        "specificity": 0.2928,
+        "false_positive_rate": 0.7072,
+        "f1_score": 0.4172,
+        "roc_auc": 0.6138,
+        "pr_auc": 0.422,
+        "brier_score": 0.188,
+        "confusion_matrix": [
+          [
+            130,
+            314
+          ],
+          [
+            38,
+            126
+          ]
+        ]
+      }
+    },
+    "RandomForest": {
+      "best_params": {
+        "n_estimators": 500,
+        "max_depth": 5,
+        "min_samples_leaf": 5,
+        "class_weight": "balanced_subsample"
+      },
+      "calibration_method": "isotonic",
+      "uncalibrated_val_brier": 0.2238,
+      "validation": {
+        "threshold": 0.22,
+        "accuracy": 0.6178,
+        "precision": 0.316,
+        "recall": 0.5643,
+        "specificity": 0.6338,
+        "false_positive_rate": 0.3662,
+        "f1_score": 0.4051,
+        "roc_auc": 0.6233,
+        "pr_auc": 0.3654,
+        "brier_score": 0.1685,
+        "confusion_matrix": [
+          [
+            296,
+            171
+          ],
+          [
+            61,
+            79
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.22,
+        "accuracy": 0.4622,
+        "precision": 0.3036,
+        "recall": 0.7683,
+        "specificity": 0.3491,
+        "false_positive_rate": 0.6509,
+        "f1_score": 0.4352,
+        "roc_auc": 0.603,
+        "pr_auc": 0.3318,
+        "brier_score": 0.1957,
+        "confusion_matrix": [
+          [
+            155,
+            289
+          ],
+          [
+            38,
+            126
+          ]
+        ]
+      }
+    },
+    "XGBoost": {
+      "best_params": {
+        "n_estimators": 300,
+        "max_depth": 3,
+        "learning_rate": 0.02,
+        "reg_lambda": 1.0,
+        "scale_pos_weight": 3.305
+      },
+      "calibration_method": "isotonic",
+      "uncalibrated_val_brier": 0.2261,
+      "validation": {
+        "threshold": 0.24,
+        "accuracy": 0.6376,
+        "precision": 0.3095,
+        "recall": 0.4643,
+        "specificity": 0.6895,
+        "false_positive_rate": 0.3105,
+        "f1_score": 0.3714,
+        "roc_auc": 0.5967,
+        "pr_auc": 0.3229,
+        "brier_score": 0.1751,
+        "confusion_matrix": [
+          [
+            322,
+            145
+          ],
+          [
+            75,
+            65
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.24,
+        "accuracy": 0.5806,
+        "precision": 0.3357,
+        "recall": 0.5671,
+        "specificity": 0.5856,
+        "false_positive_rate": 0.4144,
+        "f1_score": 0.4218,
+        "roc_auc": 0.5795,
+        "pr_auc": 0.3202,
+        "brier_score": 0.196,
+        "confusion_matrix": [
+          [
+            260,
+            184
+          ],
+          [
+            71,
+            93
+          ]
+        ]
+      }
+    }
+  },
+  "global_shap_importance": [
+    {
+      "feature": "hist_assignee_resolved_overrun_rate",
+      "label": "Assignee Historical Overrun Rate",
+      "mean_abs_shap": 0.19367
+    },
+    {
+      "feature": "hist_proj_open_load_30d",
+      "label": "Project 30d Open Load",
+      "mean_abs_shap": 0.1296
+    },
+    {
+      "feature": "hist_assignee_open_load_30d",
+      "label": "Assignee 30d Open Load",
+      "mean_abs_shap": 0.12417
+    },
+    {
+      "feature": "description_char_len",
+      "label": "Description Length (Chars)",
+      "mean_abs_shap": 0.08735
+    },
+    {
+      "feature": "planned_hours",
+      "label": "Planned Effort (Hours)",
+      "mean_abs_shap": 0.06384
+    },
+    {
+      "feature": "hist_proj_resolved_overrun_rate",
+      "label": "Project Historical Overrun Rate",
+      "mean_abs_shap": 0.06314
+    },
+    {
+      "feature": "log_planned_hours",
+      "label": "Log Planned Effort",
+      "mean_abs_shap": 0.062
+    },
+    {
+      "feature": "created_dayofweek",
+      "label": "Created Day of Week (0-6)",
+      "mean_abs_shap": 0.05953
+    },
+    {
+      "feature": "nlp_uncertainty_count",
+      "label": "NLP Scope/Complexity Cues",
+      "mean_abs_shap": 0.0526
+    },
+    {
+      "feature": "description_word_count",
+      "label": "Description Word Count",
+      "mean_abs_shap": 0.04402
+    },
+    {
+      "feature": "planned_hours_vs_proj_ratio",
+      "label": "Planned Hours vs Project Baseline",
+      "mean_abs_shap": 0.04101
+    },
+    {
+      "feature": "created_month",
+      "label": "Created Month (1-12)",
+      "mean_abs_shap": 0.03861
+    },
+    {
+      "feature": "nlp_has_code_trace",
+      "label": "NLP Technical/Code Trace",
+      "mean_abs_shap": 0.03628
+    },
+    {
+      "feature": "title_char_len",
+      "label": "Title Length (Chars)",
+      "mean_abs_shap": 0.0281
+    },
+    {
+      "feature": "priority_level",
+      "label": "Priority Level (1-4)",
+      "mean_abs_shap": 0.02647
+    },
+    {
+      "feature": "title_word_count",
+      "label": "Title Word Count",
+      "mean_abs_shap": 0.02609
+    },
+    {
+      "feature": "nlp_question_count",
+      "label": "NLP Unresolved Questions",
+      "mean_abs_shap": 0.00893
+    },
+    {
+      "feature": "hist_proj_prior_count_log",
+      "label": "Log Project Prior Task Count",
+      "mean_abs_shap": 0.00756
+    },
+    {
+      "feature": "has_description",
+      "label": "Has Description",
+      "mean_abs_shap": 0.0066
+    },
+    {
+      "feature": "nlp_tfidf_risk_score",
+      "label": "NLP Text Risk Score (TF-IDF)",
+      "mean_abs_shap": 0.00408
+    },
+    {
+      "feature": "has_assignee",
+      "label": "Has Assignee",
+      "mean_abs_shap": 0.00192
+    },
+    {
+      "feature": "dependency_count",
+      "label": "Dependency Count",
+      "mean_abs_shap": 0.00025
+    }
+  ],
+  "before_vs_after_test": {
+    "before_model": "RandomForest (v1)",
+    "before": {
+      "threshold": 0.2,
+      "accuracy": 0.3092,
+      "precision": 0.269,
+      "recall": 0.9085,
+      "f1_score": 0.415,
+      "roc_auc": 0.5306,
+      "pr_auc": 0.3191,
+      "confusion_matrix": [
+        [
+          39,
+          405
+        ],
+        [
+          15,
+          149
+        ]
+      ],
+      "specificity": 0.0878,
+      "false_positive_rate": 0.9122
+    },
+    "after_model": "LogisticRegression (v2, uncalibrated)",
+    "after": {
+      "threshold": 0.23,
+      "accuracy": 0.4211,
+      "precision": 0.2864,
+      "recall": 0.7683,
+      "specificity": 0.2928,
+      "false_positive_rate": 0.7072,
+      "f1_score": 0.4172,
+      "roc_auc": 0.6138,
+      "pr_auc": 0.422,
+      "brier_score": 0.188,
+      "confusion_matrix": [
+        [
+          130,
+          314
+        ],
+        [
+          38,
+          126
+        ]
+      ]
+    }
+  }
+}

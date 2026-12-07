@@ -1,0 +1,42 @@
+# Environment
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+backend/.venv/
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# Node / Frontend
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+npm-debug.log*
+
+# Local runtime & vector storage
+chroma_db/
+backend/chroma_db/
+backend/uploads/
+*.log
+
+# Large local ML artifacts & private datasets (keep schemas/scripts tracked)
+backend/ml_artifacts/*.joblib
+backend/ml_artifacts/*.pkl
+research/data/external/*.csv
+research/data/external/**/*.csv
+research/data/external/**/*.json
+research/data/external/*.pdf
+
+# macOS
+.DS_Store

@@ -1,0 +1,347 @@
+// @vitest-environment jsdom
+import "@testing-library/jest-dom/vitest";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import App from "./App.jsx";
+import { AuthProvider } from "./context/AuthContext.jsx";
+import { ToastProvider } from "./context/ToastContext.jsx";
+
+function createMemoryStorage() {
+  const store = new Map();
+  return {
+    getItem: (key) => (store.has(key) ? store.get(key) : null),
+    setItem: (key, value) => store.set(key, String(value)),
+    removeItem: (key) => store.delete(key),
+    clear: () => store.clear(),
+  };
+}
+
+beforeEach(() => {
+  if (!globalThis.ResizeObserver) {
+    globalThis.ResizeObserver = class ResizeObserver {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    };
+  }
+  // Node 26 exposes an uninitialized localStorage getter without --localstorage-file
+  if (!globalThis.localStorage || typeof globalThis.localStorage.getItem !== "function") {
+    const memStorage = createMemoryStorage();
+    Object.defineProperty(globalThis, "localStorage", {
+      value: memStorage,
+      configurable: true,
+      writable: true,
+    });
+    Object.defineProperty(window, "localStorage", {
+      value: memStorage,
+      configurable: true,
+      writable: true,
+    });
+  }
+});
+
+afterEach(() => {
+  cleanup();
+  globalThis.localStorage?.clear();
+  vi.restoreAllMocks();
+});
+
+describe("Phase 3 Frontend Shell", () => {
+  it("renders login and registration screen when unauthenticated", async () => {
+    render(
+      <MemoryRouter>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/AI-Powered PM Copilot/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /^Login$/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Create Account/i })).toBeInTheDocument();
+  });
+
+  it("renders all 8 sidebar navigation links when authenticated", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.includes("/documents")) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (target.endsWith("/projects")) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(
+        JSON.stringify({
+          kpis: {
+            total_projects: 0,
+            active_projects: 0,
+            total_tasks: 0,
+            completed_tasks: 0,
+            in_progress_tasks: 0,
+            blocked_tasks: 0,
+            overdue_tasks: 0,
+            due_soon_tasks: 0,
+            completion_rate: 0,
+            avg_progress: 0,
+          },
+          status_breakdown: [],
+          priority_breakdown: [],
+          project_progress: [],
+          overdue_task_list: [],
+          upcoming_deadlines: [],
+        }),
+        { status: 200, headers: { "content-type": "application/json" } }
+      );
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/documents"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    await waitFor(() => {
+      expect(screen.getByText("Manogna Researcher")).toBeInTheDocument();
+    });
+
+    const expectedNavLabels = [
+      "Dashboard",
+      "Projects",
+      "Tasks",
+      "Documents",
+      "AI Copilot",
+      "Risk Analysis",
+      "Reports",
+      "Settings",
+    ];
+    for (const label of expectedNavLabels) {
+      expect(screen.getAllByText(label).length).toBeGreaterThanOrEqual(1);
+    }
+
+    expect(
+      await screen.findByText(/Documents & Hybrid RAG \(BM25 \+ ChromaDB \+ RRF\)/i)
+    ).toBeInTheDocument();
+  });
+
+  it("renders AI Copilot page integrated with project and retrieval selectors", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/copilot"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/AI Project Copilot \(Dashboard \+ PDFs \+ ML \+ SHAP\)/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Send/i })).toBeInTheDocument();
+  });
+
+  it("renders Reports & Analytics page with Gantt timeline and PDF/CSV export buttons", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/projects")) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (target.includes("/analytics/overview")) {
+        return new Response(
+          JSON.stringify({
+            kpis: {
+              total_projects: 1,
+              active_projects: 1,
+              total_tasks: 1,
+              completed_tasks: 0,
+              in_progress_tasks: 1,
+              blocked_tasks: 0,
+              overdue_tasks: 0,
+              due_soon_tasks: 1,
+              completion_rate: 0,
+              avg_progress: 40,
+              total_planned_hours: 12,
+            },
+            status_breakdown: [],
+            priority_breakdown: [],
+            risk_distribution: [{ label: "Medium", count: 1 }],
+            overdue_by_priority: [],
+            workload_by_assignee: [],
+            project_progress: [],
+            gantt_timeline: [
+              {
+                task_id: "t1",
+                task_code: "G-1",
+                title: "Verify Gantt Rendering",
+                project_id: "p1",
+                project_name: "Demo",
+                assignee: "Alice",
+                status: "in_progress",
+                priority: "high",
+                start_date: "2026-12-01",
+                deadline: "2026-12-10",
+                duration_days: 10,
+                progress: 40,
+                is_overdue: false,
+                risk_level: "Medium",
+                effort_overrun_probability: 0.38,
+                dependencies: [],
+              },
+            ],
+            model_limitations: {
+              model_name: "LogisticRegression (v2)",
+              holdout_test_roc_auc: 0.6138,
+              holdout_test_pr_auc: 0.422,
+              holdout_test_fpr: 0.7072,
+              disclaimer: "Advisory effort-overrun probabilities.",
+            },
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/reports"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/Project Analytics, Gantt Timeline & Reports/i)
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Export PDF/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Export CSV/i })).toBeInTheDocument();
+    expect(screen.getByText(/Verify Gantt Rendering/i)).toBeInTheDocument();
+  });
+
+  it("renders Risk Analysis page with ML benchmark data when authenticated", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/projects")) {
+        return new Response(JSON.stringify([]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (target.endsWith("/ml/benchmark")) {
+        return new Response(
+          JSON.stringify({
+            experiment: "Phase 4",
+            dataset: "JOSSE Raw Jira CSVs",
+            target_definition: "Time Spent > Original Estimate",
+            distinction_note: "Predicts Effort Overrun risk separately from Due Date overdue status.",
+            selected_model: "RandomForest",
+            selection_criterion: "Validation PR-AUC",
+            risk_thresholds: { medium: 0.3, high: 0.55, critical: 0.75 },
+            dataset_summary: { final_clean_rows: 4048, overrun_rate: 0.2376 },
+            models: {},
+            global_shap_importance: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({}), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/risk-analysis"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByText(/ML Effort Overrun Risk & SHAP Explainability/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Research Benchmark/i })).toBeInTheDocument();
+  });
+});

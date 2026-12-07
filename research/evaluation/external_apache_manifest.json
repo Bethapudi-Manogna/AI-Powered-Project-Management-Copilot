@@ -1,0 +1,13 @@
+{
+  "dataset_name": "Apache Software Foundation Public Jira Issues (Post-2020 Unseen Cohort)",
+  "source_endpoint": "https://issues.apache.org/jira/rest/api/2/search",
+  "jql_query": "created >= \"2020-01-01\" AND originalEstimate > 0 AND timespent >= 0 ORDER BY created ASC",
+  "license": "Apache Software Foundation public issue tracker (Apache-2.0 project ecosystem)",
+  "fetched_at_utc": "2026-12-07T14:45:23.075161+00:00",
+  "total_fetched": 560,
+  "josse_overlap_removed": 0,
+  "duplicates_removed": 0,
+  "clean_disjoint_records": 560,
+  "sha256": "2fa5ee6e9cdbde74c17367eb61aa51c9e50c2f126263bed931953f9825fe4123",
+  "output_file": "research/data/external/apache_post2020/apache_post2020_jira.json"
+}

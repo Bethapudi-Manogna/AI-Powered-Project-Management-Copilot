@@ -1,0 +1,61 @@
+"""Shared validation and ownership helpers."""
+
+from datetime import date, datetime, timezone
+from typing import Any
+
+from bson import ObjectId
+from fastapi import HTTPException, status
+
+
+def parse_object_id(raw_id: str, label: str = "resource") -> ObjectId:
+    """Validate and convert a string ID into a BSON ObjectId."""
+    if not ObjectId.is_valid(raw_id):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Invalid {label} ID format.",
+        )
+    return ObjectId(raw_id)
+
+
+def utc_now() -> datetime:
+    """Return current UTC datetime."""
+    return datetime.now(timezone.utc)
+
+
+def utc_today() -> date:
+    """Return current UTC date."""
+    return datetime.now(timezone.utc).date()
+
+
+async def get_owned_project(db: Any, project_id: str, owner_id: str) -> dict[str, Any]:
+    """Fetch a project by ID and verify ownership, raising 404 or 403 otherwise."""
+    oid = parse_object_id(project_id, "project")
+    project = await db["projects"].find_one({"_id": oid})
+    if project is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Project not found.",
+        )
+    if project.get("owner_id") != owner_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this project.",
+        )
+    return project
+
+
+async def get_owned_task(db: Any, task_id: str, owner_id: str) -> dict[str, Any]:
+    """Fetch a task by ID and verify ownership, raising 404 or 403 otherwise."""
+    oid = parse_object_id(task_id, "task")
+    task = await db["tasks"].find_one({"_id": oid})
+    if task is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Task not found.",
+        )
+    if task.get("owner_id") != owner_id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="You do not have permission to access this task.",
+        )
+    return task

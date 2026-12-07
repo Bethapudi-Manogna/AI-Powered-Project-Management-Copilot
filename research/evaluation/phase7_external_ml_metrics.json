@@ -1,0 +1,384 @@
+{
+  "experiment": "Phase 7 Independent External Evaluation & Feature Ablation",
+  "external_dataset": "Apache Software Foundation Public Jira (Post-2020, Unseen Cohort)",
+  "frozen_model_selected": "LogisticRegression",
+  "generated_at_utc": "2026-12-07T14:49:30.200118+00:00",
+  "external_audit": {
+    "raw_records": 560,
+    "missing_due_date_rows": 542,
+    "missing_priority_rows": 0,
+    "missing_assignee_rows": 145,
+    "missing_description_rows": 38,
+    "missing_resolved_rows": 87,
+    "clean_disjoint_rows": 560,
+    "unique_projects": 73,
+    "top_projects": {
+      "HUDI": 115,
+      "NIFI": 53,
+      "IGNITE": 49,
+      "BEAM": 44,
+      "AVRO": 42,
+      "ARROW": 33,
+      "CELEBORN": 18,
+      "ZOOKEEPER": 16
+    },
+    "date_range_utc": {
+      "min_created": "2020-01-03T15:42:08+00:00",
+      "max_created": "2026-09-19T09:11:19+00:00"
+    },
+    "class_distribution": {
+      "0_within_estimate": 438,
+      "1_effort_overrun": 122,
+      "overrun_rate": 0.2179
+    },
+    "zero_overlap_with_josse_verified": true
+  },
+  "baselines": {
+    "DummyMajority": {
+      "threshold": 0.5,
+      "accuracy": 0.7821,
+      "precision": 0.0,
+      "recall": 0.0,
+      "specificity": 1.0,
+      "false_positive_rate": 0.0,
+      "f1_score": 0.0,
+      "roc_auc": 0.5,
+      "pr_auc": 0.2179,
+      "brier_score": 0.2179,
+      "confusion_matrix": [
+        [
+          438,
+          0
+        ],
+        [
+          122,
+          0
+        ]
+      ],
+      "ece": 0.2179
+    },
+    "DummyStratified": {
+      "threshold": 0.5,
+      "accuracy": 0.6375,
+      "precision": 0.2168,
+      "recall": 0.2541,
+      "specificity": 0.7443,
+      "false_positive_rate": 0.2557,
+      "f1_score": 0.234,
+      "roc_auc": 0.4992,
+      "pr_auc": 0.2176,
+      "brier_score": 0.3625,
+      "confusion_matrix": [
+        [
+          326,
+          112
+        ],
+        [
+          91,
+          31
+        ]
+      ],
+      "ece": 0.3625
+    },
+    "PlannedHoursBaseline": {
+      "threshold": 0.24,
+      "accuracy": 0.5196,
+      "precision": 0.0132,
+      "recall": 0.0164,
+      "specificity": 0.6598,
+      "false_positive_rate": 0.3402,
+      "f1_score": 0.0147,
+      "roc_auc": 0.122,
+      "pr_auc": 0.137,
+      "brier_score": 0.1743,
+      "confusion_matrix": [
+        [
+          289,
+          149
+        ],
+        [
+          120,
+          2
+        ]
+      ],
+      "ece": 0.0177
+    }
+  },
+  "models": {
+    "LogisticRegression": {
+      "threshold": 0.23,
+      "accuracy": 0.6036,
+      "precision": 0.2685,
+      "recall": 0.4754,
+      "specificity": 0.6393,
+      "false_positive_rate": 0.3607,
+      "f1_score": 0.3432,
+      "roc_auc": 0.6238,
+      "pr_auc": 0.2846,
+      "brier_score": 0.1649,
+      "confusion_matrix": [
+        [
+          280,
+          158
+        ],
+        [
+          64,
+          58
+        ]
+      ],
+      "ece": 0.0073
+    },
+    "RandomForest": {
+      "threshold": 0.22,
+      "accuracy": 0.6018,
+      "precision": 0.3123,
+      "recall": 0.6885,
+      "specificity": 0.5776,
+      "false_positive_rate": 0.4224,
+      "f1_score": 0.4297,
+      "roc_auc": 0.7002,
+      "pr_auc": 0.3245,
+      "brier_score": 0.164,
+      "confusion_matrix": [
+        [
+          253,
+          185
+        ],
+        [
+          38,
+          84
+        ]
+      ],
+      "ece": 0.0324
+    },
+    "XGBoost": {
+      "threshold": 0.24,
+      "accuracy": 0.7107,
+      "precision": 0.4074,
+      "recall": 0.7213,
+      "specificity": 0.7078,
+      "false_positive_rate": 0.2922,
+      "f1_score": 0.5207,
+      "roc_auc": 0.755,
+      "pr_auc": 0.3755,
+      "brier_score": 0.1613,
+      "confusion_matrix": [
+        [
+          310,
+          128
+        ],
+        [
+          34,
+          88
+        ]
+      ],
+      "ece": 0.0665
+    }
+  },
+  "external_global_shap": [
+    {
+      "feature": "planned_hours",
+      "label": "Planned Effort (Hours)",
+      "mean_abs_shap": 0.28529
+    },
+    {
+      "feature": "hist_assignee_open_load_30d",
+      "label": "Assignee 30d Open Load",
+      "mean_abs_shap": 0.14
+    },
+    {
+      "feature": "log_planned_hours",
+      "label": "Log Planned Effort",
+      "mean_abs_shap": 0.11004
+    },
+    {
+      "feature": "planned_hours_vs_proj_ratio",
+      "label": "Planned Hours vs Project Baseline",
+      "mean_abs_shap": 0.10214
+    },
+    {
+      "feature": "description_char_len",
+      "label": "Description Length (Chars)",
+      "mean_abs_shap": 0.08974
+    },
+    {
+      "feature": "created_dayofweek",
+      "label": "Created Day of Week (0-6)",
+      "mean_abs_shap": 0.0676
+    },
+    {
+      "feature": "hist_proj_open_load_30d",
+      "label": "Project 30d Open Load",
+      "mean_abs_shap": 0.06448
+    },
+    {
+      "feature": "hist_proj_resolved_overrun_rate",
+      "label": "Project Historical Overrun Rate",
+      "mean_abs_shap": 0.05452
+    },
+    {
+      "feature": "nlp_uncertainty_count",
+      "label": "NLP Scope/Complexity Cues",
+      "mean_abs_shap": 0.05071
+    },
+    {
+      "feature": "description_word_count",
+      "label": "Description Word Count",
+      "mean_abs_shap": 0.04772
+    },
+    {
+      "feature": "hist_assignee_resolved_overrun_rate",
+      "label": "Assignee Historical Overrun Rate",
+      "mean_abs_shap": 0.04521
+    },
+    {
+      "feature": "priority_level",
+      "label": "Priority Level (1-4)",
+      "mean_abs_shap": 0.04297
+    },
+    {
+      "feature": "nlp_has_code_trace",
+      "label": "NLP Technical/Code Trace",
+      "mean_abs_shap": 0.03714
+    },
+    {
+      "feature": "created_month",
+      "label": "Created Month (1-12)",
+      "mean_abs_shap": 0.0336
+    },
+    {
+      "feature": "title_char_len",
+      "label": "Title Length (Chars)",
+      "mean_abs_shap": 0.02761
+    },
+    {
+      "feature": "title_word_count",
+      "label": "Title Word Count",
+      "mean_abs_shap": 0.02227
+    },
+    {
+      "feature": "has_assignee",
+      "label": "Has Assignee",
+      "mean_abs_shap": 0.01197
+    },
+    {
+      "feature": "nlp_question_count",
+      "label": "NLP Unresolved Questions",
+      "mean_abs_shap": 0.00963
+    },
+    {
+      "feature": "hist_proj_prior_count_log",
+      "label": "Log Project Prior Task Count",
+      "mean_abs_shap": 0.00918
+    },
+    {
+      "feature": "has_description",
+      "label": "Has Description",
+      "mean_abs_shap": 0.00642
+    },
+    {
+      "feature": "nlp_tfidf_risk_score",
+      "label": "NLP Text Risk Score (TF-IDF)",
+      "mean_abs_shap": 0.00374
+    },
+    {
+      "feature": "dependency_count",
+      "label": "Dependency Count",
+      "mean_abs_shap": 9e-05
+    }
+  ],
+  "feature_ablation": {
+    "1_Metadata_Only": {
+      "feature_count": 12,
+      "models": {
+        "LogisticRegression": {
+          "josse_val_roc_auc": 0.5616,
+          "josse_val_pr_auc": 0.2643,
+          "external_roc_auc": 0.5235,
+          "external_pr_auc": 0.2284
+        },
+        "RandomForest": {
+          "josse_val_roc_auc": 0.5085,
+          "josse_val_pr_auc": 0.2464,
+          "external_roc_auc": 0.5275,
+          "external_pr_auc": 0.2192
+        },
+        "XGBoost": {
+          "josse_val_roc_auc": 0.5302,
+          "josse_val_pr_auc": 0.2689,
+          "external_roc_auc": 0.5685,
+          "external_pr_auc": 0.3208
+        }
+      }
+    },
+    "2_Metadata_Plus_NLP": {
+      "feature_count": 16,
+      "models": {
+        "LogisticRegression": {
+          "josse_val_roc_auc": 0.5583,
+          "josse_val_pr_auc": 0.2671,
+          "external_roc_auc": 0.5583,
+          "external_pr_auc": 0.2432
+        },
+        "RandomForest": {
+          "josse_val_roc_auc": 0.5061,
+          "josse_val_pr_auc": 0.2368,
+          "external_roc_auc": 0.6126,
+          "external_pr_auc": 0.2653
+        },
+        "XGBoost": {
+          "josse_val_roc_auc": 0.5105,
+          "josse_val_pr_auc": 0.234,
+          "external_roc_auc": 0.58,
+          "external_pr_auc": 0.2792
+        }
+      }
+    },
+    "3_Metadata_Plus_History": {
+      "feature_count": 18,
+      "models": {
+        "LogisticRegression": {
+          "josse_val_roc_auc": 0.668,
+          "josse_val_pr_auc": 0.4102,
+          "external_roc_auc": 0.6118,
+          "external_pr_auc": 0.2771
+        },
+        "RandomForest": {
+          "josse_val_roc_auc": 0.6245,
+          "josse_val_pr_auc": 0.3587,
+          "external_roc_auc": 0.733,
+          "external_pr_auc": 0.3465
+        },
+        "XGBoost": {
+          "josse_val_roc_auc": 0.5976,
+          "josse_val_pr_auc": 0.3216,
+          "external_roc_auc": 0.7401,
+          "external_pr_auc": 0.3843
+        }
+      }
+    },
+    "4_Full_v2_NLP_Plus_History": {
+      "feature_count": 22,
+      "models": {
+        "LogisticRegression": {
+          "josse_val_roc_auc": 0.6613,
+          "josse_val_pr_auc": 0.3975,
+          "external_roc_auc": 0.6238,
+          "external_pr_auc": 0.2846
+        },
+        "RandomForest": {
+          "josse_val_roc_auc": 0.6233,
+          "josse_val_pr_auc": 0.3654,
+          "external_roc_auc": 0.7002,
+          "external_pr_auc": 0.3245
+        },
+        "XGBoost": {
+          "josse_val_roc_auc": 0.5967,
+          "josse_val_pr_auc": 0.3229,
+          "external_roc_auc": 0.755,
+          "external_pr_auc": 0.3755
+        }
+      }
+    }
+  }
+}

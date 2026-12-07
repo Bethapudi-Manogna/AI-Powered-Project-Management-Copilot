@@ -1,0 +1,320 @@
+{
+  "audit_name": "Phase 7 Pre-Phase-8 External Dataset Integrity & Censoring Audit",
+  "generated_at_utc": "2026-12-07T15:23:06.883807+00:00",
+  "total_external_records": 560,
+  "live_changelog_inspected": 560,
+  "missing_from_live_api": 0,
+  "label_completeness_and_censoring": {
+    "resolved_issues": 473,
+    "unresolved_issues": 87,
+    "unresolved_rate": 0.1554,
+    "timespent_zero_total": 0,
+    "unresolved_with_zero_timespent": 0,
+    "unresolved_labeled_within_estimate_censored": 79,
+    "resolved_with_zero_timespent": 0,
+    "strictly_uncensored_resolved_timespent_gt0": 473,
+    "strictly_uncensored_and_unmodified_estimate": 366,
+    "censored_or_incomplete_count": 87,
+    "uncensored_overrun_rate": 0.241,
+    "censored_overrun_rate": 0.092,
+    "top_statuses": {
+      "Resolved": 293,
+      "Closed": 176,
+      "Open": 67,
+      "Patch Available": 11,
+      "Triage Needed": 6,
+      "In Progress": 6,
+      "Reopened": 1
+    },
+    "top_resolutions": {
+      "Fixed": 417,
+      "Unresolved": 87,
+      "Done": 16,
+      "Won't Fix": 11,
+      "Duplicate": 9,
+      "Invalid": 5,
+      "Implemented": 4,
+      "Abandoned": 2,
+      "Feedback Received": 2,
+      "Not A Problem": 1
+    }
+  },
+  "post_creation_mutability_changelog": {
+    "issues_with_any_audited_field_mutated_after_creation": 459,
+    "rate_any_audited_field_mutated": 0.8196,
+    "issues_with_original_estimate_mutated_after_creation": 124,
+    "rate_original_estimate_mutated": 0.2214,
+    "mutations_by_field": {
+      "assignee": {
+        "count": 331,
+        "rate": 0.5911
+      },
+      "description": {
+        "count": 184,
+        "rate": 0.3286
+      },
+      "timeoriginalestimate": {
+        "count": 124,
+        "rate": 0.2214
+      },
+      "link": {
+        "count": 122,
+        "rate": 0.2179
+      },
+      "summary": {
+        "count": 110,
+        "rate": 0.1964
+      },
+      "priority": {
+        "count": 99,
+        "rate": 0.1768
+      },
+      "issuetype": {
+        "count": 62,
+        "rate": 0.1107
+      }
+    }
+  },
+  "frozen_model_sensitivity": {
+    "full_n560": {
+      "LogisticRegression": {
+        "n": 560,
+        "positives": 122,
+        "overrun_rate": 0.2179,
+        "threshold": 0.23,
+        "accuracy": 0.6036,
+        "precision": 0.2685,
+        "recall": 0.4754,
+        "specificity": 0.6393,
+        "false_positive_rate": 0.3607,
+        "f1_score": 0.3432,
+        "roc_auc": 0.6238,
+        "pr_auc": 0.2846,
+        "brier_score": 0.1649,
+        "ece": 0.0073,
+        "confusion_matrix": [
+          [
+            280,
+            158
+          ],
+          [
+            64,
+            58
+          ]
+        ]
+      },
+      "RandomForest": {
+        "n": 560,
+        "positives": 122,
+        "overrun_rate": 0.2179,
+        "threshold": 0.22,
+        "accuracy": 0.6018,
+        "precision": 0.3123,
+        "recall": 0.6885,
+        "specificity": 0.5776,
+        "false_positive_rate": 0.4224,
+        "f1_score": 0.4297,
+        "roc_auc": 0.7002,
+        "pr_auc": 0.3245,
+        "brier_score": 0.164,
+        "ece": 0.0324,
+        "confusion_matrix": [
+          [
+            253,
+            185
+          ],
+          [
+            38,
+            84
+          ]
+        ]
+      },
+      "XGBoost": {
+        "n": 560,
+        "positives": 122,
+        "overrun_rate": 0.2179,
+        "threshold": 0.24,
+        "accuracy": 0.7107,
+        "precision": 0.4074,
+        "recall": 0.7213,
+        "specificity": 0.7078,
+        "false_positive_rate": 0.2922,
+        "f1_score": 0.5207,
+        "roc_auc": 0.755,
+        "pr_auc": 0.3755,
+        "brier_score": 0.1613,
+        "ece": 0.0665,
+        "confusion_matrix": [
+          [
+            310,
+            128
+          ],
+          [
+            34,
+            88
+          ]
+        ]
+      }
+    },
+    "resolved_and_timespent_gt0": {
+      "LogisticRegression": {
+        "n": 473,
+        "positives": 114,
+        "overrun_rate": 0.241,
+        "threshold": 0.23,
+        "accuracy": 0.6131,
+        "precision": 0.3029,
+        "recall": 0.4649,
+        "specificity": 0.6602,
+        "false_positive_rate": 0.3398,
+        "f1_score": 0.3668,
+        "roc_auc": 0.6293,
+        "pr_auc": 0.3135,
+        "brier_score": 0.1776,
+        "ece": 0.0308,
+        "confusion_matrix": [
+          [
+            237,
+            122
+          ],
+          [
+            61,
+            53
+          ]
+        ]
+      },
+      "RandomForest": {
+        "n": 473,
+        "positives": 114,
+        "overrun_rate": 0.241,
+        "threshold": 0.22,
+        "accuracy": 0.6004,
+        "precision": 0.3362,
+        "recall": 0.6754,
+        "specificity": 0.5766,
+        "false_positive_rate": 0.4234,
+        "f1_score": 0.449,
+        "roc_auc": 0.6918,
+        "pr_auc": 0.3455,
+        "brier_score": 0.1771,
+        "ece": 0.0339,
+        "confusion_matrix": [
+          [
+            207,
+            152
+          ],
+          [
+            37,
+            77
+          ]
+        ]
+      },
+      "XGBoost": {
+        "n": 473,
+        "positives": 114,
+        "overrun_rate": 0.241,
+        "threshold": 0.24,
+        "accuracy": 0.704,
+        "precision": 0.4316,
+        "recall": 0.7193,
+        "specificity": 0.6992,
+        "false_positive_rate": 0.3008,
+        "f1_score": 0.5395,
+        "roc_auc": 0.7499,
+        "pr_auc": 0.4009,
+        "brier_score": 0.1737,
+        "ece": 0.059,
+        "confusion_matrix": [
+          [
+            251,
+            108
+          ],
+          [
+            32,
+            82
+          ]
+        ]
+      }
+    },
+    "resolved_timespent_gt0_and_unmodified_estimate": {
+      "LogisticRegression": {
+        "n": 366,
+        "positives": 91,
+        "overrun_rate": 0.2486,
+        "threshold": 0.23,
+        "accuracy": 0.6339,
+        "precision": 0.3223,
+        "recall": 0.4286,
+        "specificity": 0.7018,
+        "false_positive_rate": 0.2982,
+        "f1_score": 0.3679,
+        "roc_auc": 0.652,
+        "pr_auc": 0.3461,
+        "brier_score": 0.1807,
+        "ece": 0.0447,
+        "confusion_matrix": [
+          [
+            193,
+            82
+          ],
+          [
+            52,
+            39
+          ]
+        ]
+      },
+      "RandomForest": {
+        "n": 366,
+        "positives": 91,
+        "overrun_rate": 0.2486,
+        "threshold": 0.22,
+        "accuracy": 0.6202,
+        "precision": 0.3621,
+        "recall": 0.6923,
+        "specificity": 0.5964,
+        "false_positive_rate": 0.4036,
+        "f1_score": 0.4755,
+        "roc_auc": 0.7189,
+        "pr_auc": 0.3881,
+        "brier_score": 0.1791,
+        "ece": 0.0395,
+        "confusion_matrix": [
+          [
+            164,
+            111
+          ],
+          [
+            28,
+            63
+          ]
+        ]
+      },
+      "XGBoost": {
+        "n": 366,
+        "positives": 91,
+        "overrun_rate": 0.2486,
+        "threshold": 0.24,
+        "accuracy": 0.7322,
+        "precision": 0.4765,
+        "recall": 0.7802,
+        "specificity": 0.7164,
+        "false_positive_rate": 0.2836,
+        "f1_score": 0.5917,
+        "roc_auc": 0.7885,
+        "pr_auc": 0.465,
+        "brier_score": 0.1761,
+        "ece": 0.0698,
+        "confusion_matrix": [
+          [
+            197,
+            78
+          ],
+          [
+            20,
+            71
+          ]
+        ]
+      }
+    }
+  }
+}
