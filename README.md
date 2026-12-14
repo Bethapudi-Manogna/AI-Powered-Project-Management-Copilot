@@ -2,7 +2,7 @@
 
 A modular, research-grade full-stack web application combining project task management, **XGBoost / Scikit-learn** task delay prediction, **SHAP** explainable AI, **Hybrid RAG (BM25 + ChromaDB semantic search with RRF)**, and **Gemini API** conversational intelligence.
 
-> **Current Milestone:** Phase 7 — Independent Unseen External Evaluation, Feature & RAG Ablations, Literature Gap Synthesis & Paper Artifacts (ready for Phase 8 research paper writing upon approval).
+> **Current Milestone:** Phase 8 — Research Paper Complete ([docs/research_paper.md](docs/research_paper.md), [docs/research_paper_ieee.tex](docs/research_paper_ieee.tex), & [docs/research_paper_ieee.pdf](docs/research_paper_ieee.pdf)), grounded exclusively in audited Phase 4–7 empirical results.
 
 ---
 
@@ -33,8 +33,8 @@ A modular, research-grade full-stack web application combining project task mana
   - Assignee workload charts, ML risk distribution, overdue-by-priority breakdown, interactive Gantt timeline visualization, and downloadable executive PDF (`fpdf2`) and CSV reports.
 - **Integrated AI Copilot (`/api/v1/chat/ask`, `/verify-gemini`):**
   - Combines live dashboard KPIs, ML effort-overrun risk (`LogisticRegression v2`), local SHAP highlights, corrective recommendations, and document evidence with `[filename, p.X]` citations.
-- **Documentation & Scientific Audit:**
-  - See [docs/architecture.md](docs/architecture.md), [docs/api_spec.md](docs/api_spec.md), [docs/dataset_documentation.md](docs/dataset_documentation.md), [docs/research_methodology.md](docs/research_methodology.md), and [docs/phase7_research_report.md](docs/phase7_research_report.md).
+- **Documentation, Research Paper & Scientific Audit:**
+  - See [docs/research_paper.md](docs/research_paper.md), [docs/research_paper_ieee.tex](docs/research_paper_ieee.tex), [docs/phase7_research_report.md](docs/phase7_research_report.md), [docs/architecture.md](docs/architecture.md), [docs/api_spec.md](docs/api_spec.md), [docs/dataset_documentation.md](docs/dataset_documentation.md), and [docs/research_methodology.md](docs/research_methodology.md).
 
 ---
 
