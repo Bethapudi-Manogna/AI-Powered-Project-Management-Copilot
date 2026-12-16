@@ -40,3 +40,4 @@ research/data/external/*.pdf
 
 # macOS
 .DS_Store
+research/data/external/
