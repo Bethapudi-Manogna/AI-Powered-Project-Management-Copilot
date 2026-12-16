@@ -3,6 +3,7 @@
 import logging
 from typing import Any
 
+import certifi
 from fastapi import Depends, HTTPException, status
 from pymongo import ASCENDING, DESCENDING, AsyncMongoClient
 
@@ -26,9 +27,13 @@ class DatabaseManager:
             self.client = None
             return
 
+        client_kwargs: dict[str, Any] = {"serverSelectionTimeoutMS": 5000}
+        if settings.MONGODB_URI.strip().startswith("mongodb+srv://"):
+            client_kwargs["tlsCAFile"] = certifi.where()
+
         self.client = AsyncMongoClient(
             settings.MONGODB_URI,
-            serverSelectionTimeoutMS=5000,
+            **client_kwargs,
         )
         logger.info("MongoDB Atlas async client initialized for database '%s'.", self.db_name)
         await self.ensure_indexes()

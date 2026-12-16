@@ -4,6 +4,7 @@ from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
 from fastapi.testclient import TestClient
+from pymongo.errors import ServerSelectionTimeoutError
 import pytest
 
 from app.core.config import Settings, get_settings
@@ -153,3 +154,31 @@ def test_copilot_session_history_clear_and_gemini_candidate_fallback(client: Tes
     assert clr.status_code == 200
     assert clr.json()["deleted_count"] == 2
     assert client.get(f"/api/v1/chat/history?project_id={pid}", headers=headers_a).json() == []
+
+
+def test_pymongo_failure_returns_503_json_instead_of_500(test_settings: Settings) -> None:
+    class FailingUsersCollection:
+        async def find_one(self, query):
+            raise ServerSelectionTimeoutError("Simulated Atlas timeout")
+
+    class FailingDatabase:
+        def __getitem__(self, name: str):
+            return FailingUsersCollection()
+
+    app = create_app()
+    app.dependency_overrides[get_settings] = lambda: test_settings
+    app.dependency_overrides[get_db] = lambda: FailingDatabase()
+
+    with patch("app.main.get_settings", return_value=test_settings):
+        with TestClient(app) as tc:
+            res = tc.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "DB Down",
+                    "email": "down@example.com",
+                    "password": "StrongPassword123",
+                },
+            )
+    assert res.status_code == 503
+    assert "Database service is temporarily unavailable" in res.json()["detail"]
+    assert "ServerSelectionTimeoutError" in res.json()["detail"]

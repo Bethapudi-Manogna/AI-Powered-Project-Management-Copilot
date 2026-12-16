@@ -3,8 +3,10 @@
 from contextlib import asynccontextmanager
 import logging
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from pymongo.errors import PyMongoError
 
 from app.analytics.router import router as dashboard_router
 from app.api.health import router as health_router
@@ -53,6 +55,22 @@ def create_app() -> FastAPI:
         allow_methods=["*"],
         allow_headers=["*"],
     )
+
+    @app.exception_handler(PyMongoError)
+    async def pymongo_exception_handler(request: Request, exc: PyMongoError) -> JSONResponse:
+        """Translate transient or unreachable MongoDB failures into clean HTTP 503 JSON."""
+        logging.getLogger(__name__).warning(
+            "MongoDB operation failed on %s: %s", request.url.path, exc.__class__.__name__
+        )
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={
+                "detail": (
+                    "Database service is temporarily unavailable "
+                    f"({exc.__class__.__name__}). Verify MongoDB Atlas connectivity and IP allowlist."
+                )
+            },
+        )
 
     app.include_router(health_router, prefix=settings.API_V1_PREFIX)
     app.include_router(health_router)
