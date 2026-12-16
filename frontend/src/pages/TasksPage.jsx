@@ -228,7 +228,7 @@ export function TasksPage() {
       <div className="card-header" style={{ marginBottom: "1rem" }}>
         <div>
           <h3 className="card-title" style={{ fontSize: "1.18rem" }}>
-            Tasks & CSV Batch Import
+            Task Management
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
             Manage deadlines, priorities, assignees, dependencies, and progress

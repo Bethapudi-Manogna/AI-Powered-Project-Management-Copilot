@@ -3,11 +3,14 @@ import { Link } from "react-router-dom";
 import {
   AlertCircle,
   BookOpen,
+  ChevronDown,
+  ChevronUp,
   Eye,
   FileText,
   Lightbulb,
   Loader2,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Trash2,
   Upload,
@@ -38,10 +41,11 @@ export function DocumentsPage() {
   const [detailDoc, setDetailDoc] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
-  // Hybrid RAG Q&A and raw search state
+  // Q&A and expandable search options state
   const [question, setQuestion] = useState("");
   const [retrievalMode, setRetrievalMode] = useState("hybrid");
   const [topK, setTopK] = useState(5);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [asking, setAsking] = useState(false);
   const [searchingChunks, setSearchingChunks] = useState(false);
   const [qaResult, setQaResult] = useState(null);
@@ -197,10 +201,10 @@ export function DocumentsPage() {
         <div>
           <h3 className="card-title" style={{ fontSize: "1.18rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
             <FileText size={20} color="#2563eb" />
-            Documents & Hybrid RAG (BM25 + ChromaDB + RRF)
+            Project Documents
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Upload project PDFs, inspect page-anchored chunks, and ask questions with source citations
+            Upload project PDFs, review extracted sections, and ask questions with page citations
           </span>
         </div>
 
@@ -370,7 +374,7 @@ export function DocumentsPage() {
               Evidence-Based Insights — {insights.project_name}
             </h4>
             <span className="badge badge-blue">
-              {insights.answer_mode === "gemini" ? "Gemini Grounded" : "Extractive Evidence"}
+              {insights.answer_mode === "gemini" ? "AI Summary" : "Document Excerpts"}
             </span>
           </div>
           <p style={{ marginTop: 0, whiteSpace: "pre-line", color: "#1e293b", fontSize: "0.9rem" }}>
@@ -401,67 +405,97 @@ export function DocumentsPage() {
         </div>
       )}
 
-      {/* Hybrid RAG Q&A Panel */}
+      {/* Document Q&A Panel */}
       <div className="card">
-        <h4 className="card-title" style={{ marginBottom: "0.85rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
-          <BookOpen size={17} color="#2563eb" />
-          Ask Uploaded Documents (Hybrid RAG with Citations)
-        </h4>
-        <form onSubmit={handleAsk} style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap", marginBottom: "1rem" }}>
-          <input
-            className="input"
-            style={{ flex: "1 1 300px" }}
-            placeholder="Ask about deliverables, milestones, constraints, or risks in your PDFs..."
-            value={question}
-            onChange={(e) => setQuestion(e.target.value)}
-            required
-          />
-          <select
-            className="select"
-            style={{ width: "210px" }}
-            value={retrievalMode}
-            onChange={(e) => setRetrievalMode(e.target.value)}
-            aria-label="Retrieval mode"
-          >
-            <option value="hybrid">Hybrid (BM25 + Semantic RRF)</option>
-            <option value="bm25">BM25 Keyword Only</option>
-            <option value="semantic">ChromaDB Semantic Only</option>
-          </select>
-          <select
-            className="select"
-            style={{ width: "105px" }}
-            value={topK}
-            onChange={(e) => setTopK(Number(e.target.value))}
-            aria-label="Top K chunks"
-          >
-            <option value={3}>Top 3</option>
-            <option value={5}>Top 5</option>
-            <option value={8}>Top 8</option>
-          </select>
+        <div className="card-header" style={{ marginBottom: "0.85rem" }}>
+          <h4 className="card-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
+            <BookOpen size={17} color="#2563eb" />
+            Ask Your Documents
+          </h4>
           <button
             type="button"
-            className="btn btn-secondary"
-            onClick={handleChunkSearch}
-            disabled={searchingChunks || asking || !question.trim()}
+            className="btn btn-secondary btn-sm"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((prev) => !prev)}
           >
-            {searchingChunks ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
-            <span>Search Chunks</span>
+            <SlidersHorizontal size={14} />
+            <span>Advanced Options</span>
+            {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
           </button>
-          <button type="submit" className="btn btn-primary" disabled={asking || searchingChunks}>
-            {asking ? <Loader2 size={15} className="spin" /> : <BookOpen size={15} />}
-            <span>{asking ? "Answering..." : "Ask Documents"}</span>
-          </button>
+        </div>
+
+        <form onSubmit={handleAsk} style={{ display: "grid", gap: "0.75rem", marginBottom: "1rem" }}>
+          <div style={{ display: "flex", gap: "0.65rem", flexWrap: "wrap" }}>
+            <input
+              className="input"
+              style={{ flex: "1 1 300px" }}
+              placeholder="Ask about deliverables, milestones, constraints, or risks in your PDFs..."
+              value={question}
+              onChange={(e) => setQuestion(e.target.value)}
+              required
+            />
+            <button type="submit" className="btn btn-primary" disabled={asking || searchingChunks}>
+              {asking ? <Loader2 size={15} className="spin" /> : <BookOpen size={15} />}
+              <span>{asking ? "Searching..." : "Ask Documents"}</span>
+            </button>
+          </div>
+
+          {showAdvanced && (
+            <div
+              style={{
+                display: "flex",
+                gap: "0.65rem",
+                flexWrap: "wrap",
+                alignItems: "center",
+                padding: "0.75rem",
+                background: "#f8fafc",
+                border: "1px solid #e2e8f0",
+                borderRadius: "8px",
+              }}
+            >
+              <select
+                className="select"
+                style={{ width: "220px" }}
+                value={retrievalMode}
+                onChange={(e) => setRetrievalMode(e.target.value)}
+                aria-label="Search mode"
+              >
+                <option value="hybrid">Balanced Search (Default)</option>
+                <option value="bm25">Exact Keyword Match</option>
+                <option value="semantic">Semantic Meaning</option>
+              </select>
+              <select
+                className="select"
+                style={{ width: "130px" }}
+                value={topK}
+                onChange={(e) => setTopK(Number(e.target.value))}
+                aria-label="Passages to retrieve"
+              >
+                <option value={3}>Top 3 sections</option>
+                <option value={5}>Top 5 sections</option>
+                <option value={8}>Top 8 sections</option>
+              </select>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={handleChunkSearch}
+                disabled={searchingChunks || asking || !question.trim()}
+              >
+                {searchingChunks ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
+                <span>Search Chunks</span>
+              </button>
+            </div>
+          )}
         </form>
 
         {searchResults && (
           <div style={{ display: "grid", gap: "0.55rem", marginBottom: "1rem" }}>
             <h5 style={{ margin: 0, fontSize: "0.86rem" }}>
-              Raw Chunk Search Results ({searchResults.results.length} ·{" "}
-              {searchResults.mode.toUpperCase()})
+              Matching Document Excerpts ({searchResults.results.length})
             </h5>
             {searchResults.results.length === 0 ? (
               <p style={{ margin: 0, color: "#64748b", fontSize: "0.85rem" }}>
-                No matching chunks found in the selected scope.
+                No matching excerpts found in the selected scope.
               </p>
             ) : (
               searchResults.results.map((ch) => (
@@ -478,11 +512,6 @@ export function DocumentsPage() {
                     <span className="badge badge-blue">
                       [{ch.filename}, p.{ch.page_number}]
                     </span>
-                    <span style={{ color: "#64748b", fontSize: "0.76rem" }}>
-                      RRF: {ch.rrf_score}
-                      {ch.bm25_rank ? ` · BM25 #${ch.bm25_rank} (${ch.bm25_score})` : ""}
-                      {ch.semantic_rank ? ` · Semantic #${ch.semantic_rank} (${ch.semantic_score})` : ""}
-                    </span>
                   </div>
                   <div style={{ color: "#334155" }}>{ch.text}</div>
                 </div>
@@ -497,10 +526,7 @@ export function DocumentsPage() {
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                 <strong style={{ fontSize: "0.9rem" }}>Answer</strong>
                 <span className="badge badge-blue">
-                  {qaResult.answer_mode === "gemini"
-                    ? `Gemini (${geminiModel})`
-                    : "Extractive Evidence"}{" "}
-                  · {qaResult.retrieval_mode.toUpperCase()}
+                  {qaResult.answer_mode === "gemini" ? `AI (${geminiModel})` : "Document Excerpts"}
                 </span>
               </div>
               <div style={{ whiteSpace: "pre-line", fontSize: "0.9rem", color: "#0f172a" }}>
@@ -527,11 +553,6 @@ export function DocumentsPage() {
                       <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.25rem", flexWrap: "wrap" }}>
                         <span className="badge badge-blue">
                           [{ch.filename}, p.{ch.page_number}]
-                        </span>
-                        <span style={{ color: "#64748b", fontSize: "0.76rem" }}>
-                          RRF: {ch.rrf_score}
-                          {ch.bm25_rank ? ` · BM25 #${ch.bm25_rank} (${ch.bm25_score})` : ""}
-                          {ch.semantic_rank ? ` · Semantic #${ch.semantic_rank} (${ch.semantic_score})` : ""}
                         </span>
                       </div>
                       <div style={{ color: "#334155" }}>{ch.text}</div>
@@ -581,7 +602,7 @@ export function DocumentsPage() {
       >
         <p style={{ marginTop: 0 }}>
           Are you sure you want to delete <strong>{deleteTarget?.filename}</strong>? This will
-          remove its MongoDB chunks and ChromaDB vector embeddings permanently.
+          permanently remove the document and its indexed search data.
         </p>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
           <button

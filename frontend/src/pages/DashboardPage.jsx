@@ -86,7 +86,7 @@ export function DashboardPage() {
             Project Overview & Progress
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Real-time statistics computed from your MongoDB Atlas workspace
+            Live project progress, task completion, workload, and upcoming deadlines
           </span>
         </div>
 

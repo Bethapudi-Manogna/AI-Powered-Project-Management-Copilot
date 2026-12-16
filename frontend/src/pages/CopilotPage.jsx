@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Info, Lightbulb, Loader2, RotateCcw, Send, Sparkles, Trash2 } from "lucide-react";
+import { Bot, ChevronDown, ChevronUp, Lightbulb, Loader2, RotateCcw, Send, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { chatApi, projectsApi } from "../api/client.js";
 import { useToast } from "../context/ToastContext.jsx";
 
@@ -8,9 +8,9 @@ function createSessionId() {
 }
 
 const QUICK_PROMPTS = [
-  "Summarize current project progress, overdue tasks, and ML SHAP risk drivers.",
-  "What mitigation steps or constraints are mentioned in the uploaded PDFs?",
-  "Which tasks should be prioritized first based on deadlines and effort risk?",
+  "Summarize our current project progress, overdue tasks, and key risks.",
+  "What risks, constraints, or deliverables are mentioned in our project documents?",
+  "Which tasks should our team prioritize this week?",
 ];
 
 export function CopilotPage() {
@@ -18,8 +18,8 @@ export function CopilotPage() {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
   const [retrievalMode, setRetrievalMode] = useState("hybrid");
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [sessionId, setSessionId] = useState(() => createSessionId());
-  const [geminiStatus, setGeminiStatus] = useState(null);
   const [history, setHistory] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
@@ -30,16 +30,14 @@ export function CopilotPage() {
   const loadInitial = useCallback(async () => {
     setLoading(true);
     try {
-      const [projList, hist, gemStat] = await Promise.all([
+      const [projList, hist] = await Promise.all([
         projectsApi.list(),
         chatApi.history(projectId),
-        chatApi.geminiStatus().catch(() => null),
       ]);
       setProjects(projList);
       setHistory(hist);
-      setGeminiStatus(gemStat);
     } catch (err) {
-      addToast(err instanceof Error ? err.message : "Failed to load Copilot history.", "error");
+      addToast(err instanceof Error ? err.message : "Failed to load assistant history.", "error");
     } finally {
       setLoading(false);
     }
@@ -111,25 +109,17 @@ export function CopilotPage() {
         <div>
           <h3 className="card-title" style={{ fontSize: "1.18rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
             <Bot size={20} color="#2563eb" />
-            AI Project Copilot (Dashboard + PDFs + ML + SHAP)
+            AI Project Assistant
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Grounded answers combining project metrics, ML effort-overrun predictions, SHAP drivers, and PDF citations
+            Ask questions about your project progress, risks, recommendations, and uploaded documents
           </span>
         </div>
 
         <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap", alignItems: "center" }}>
-          {geminiStatus && (
-            <span className={`badge ${geminiStatus.configured ? "badge-green" : "badge-amber"}`}>
-              {geminiStatus.configured
-                ? `Gemini (${geminiStatus.model}) Ready`
-                : "Extractive Mode (GEMINI_API_KEY Unset)"}
-            </span>
-          )}
-
           <select
             className="select"
-            aria-label="Copilot project context"
+            aria-label="Project context"
             style={{ width: "210px" }}
             value={projectId}
             onChange={(e) => setProjectId(e.target.value)}
@@ -142,17 +132,16 @@ export function CopilotPage() {
             ))}
           </select>
 
-          <select
-            className="select"
-            aria-label="Copilot retrieval mode"
-            style={{ width: "170px" }}
-            value={retrievalMode}
-            onChange={(e) => setRetrievalMode(e.target.value)}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={showAdvanced}
+            onClick={() => setShowAdvanced((prev) => !prev)}
           >
-            <option value="hybrid">Hybrid RRF</option>
-            <option value="semantic">Semantic Only</option>
-            <option value="bm25">BM25 Only</option>
-          </select>
+            <SlidersHorizontal size={14} />
+            <span>Advanced</span>
+            {showAdvanced ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+          </button>
 
           <button
             type="button"
@@ -160,7 +149,7 @@ export function CopilotPage() {
             onClick={() => {
               setSessionId(createSessionId());
               setLatestSnapshot(null);
-              addToast("Started a fresh Copilot session context.", "info");
+              addToast("Started a fresh assistant session.", "info");
             }}
             disabled={sending}
           >
@@ -180,17 +169,39 @@ export function CopilotPage() {
         </div>
       </div>
 
-      <div className="alert alert-info" style={{ marginBottom: 0 }}>
-        <Info size={17} style={{ flexShrink: 0, marginTop: "2px" }} />
-        <span>
-          ML probabilities predict advisory <strong>effort-overrun</strong> risk (distinct from calendar deadlines) and are paired with SHAP attributions and uploaded PDF evidence.
-        </span>
-      </div>
+      {showAdvanced && (
+        <div
+          className="card"
+          style={{
+            padding: "0.75rem 1rem",
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: "0.75rem",
+          }}
+        >
+          <span style={{ fontSize: "0.85rem", fontWeight: 500, color: "#334155" }}>
+            Document Search Mode
+          </span>
+          <select
+            className="select"
+            aria-label="Document search mode"
+            style={{ width: "220px" }}
+            value={retrievalMode}
+            onChange={(e) => setRetrievalMode(e.target.value)}
+          >
+            <option value="hybrid">Balanced Search (Default)</option>
+            <option value="semantic">Semantic Meaning</option>
+            <option value="bm25">Exact Keyword Match</option>
+          </select>
+        </div>
+      )}
 
       {latestSnapshot && (
         <div className="kpi-grid" style={{ marginBottom: 0 }}>
           <div className="kpi-card">
-            <div className="kpi-top">Dashboard Context</div>
+            <div className="kpi-top">Project Progress</div>
             <div className="kpi-value" style={{ fontSize: "1.1rem" }}>
               {latestSnapshot.dashboard.completed_tasks}/{latestSnapshot.dashboard.total_tasks} tasks done
             </div>
@@ -200,12 +211,12 @@ export function CopilotPage() {
           </div>
           {latestSnapshot.ml && (
             <div className="kpi-card">
-              <div className="kpi-top">ML Risk &amp; SHAP Context</div>
+              <div className="kpi-top">Risk Overview</div>
               <div className="kpi-value" style={{ fontSize: "1.1rem" }}>
                 {latestSnapshot.ml.project_risk_level} ({(latestSnapshot.ml.project_risk_score * 100).toFixed(1)}%)
               </div>
               <div className="kpi-sub">
-                {latestSnapshot.ml.critical_risk_tasks} Critical · {latestSnapshot.ml.high_risk_tasks} High ({latestSnapshot.ml.model_name})
+                {latestSnapshot.ml.critical_risk_tasks} Critical · {latestSnapshot.ml.high_risk_tasks} High Risk
               </div>
             </div>
           )}
@@ -246,7 +257,7 @@ export function CopilotPage() {
             </div>
           ) : history.length === 0 ? (
             <div style={{ color: "#64748b", textAlign: "center", padding: "2rem 1rem" }}>
-              Ask a question below to query your project dashboard, ML/SHAP predictions, corrective recommendations, and uploaded PDFs.
+              Ask a question below about your project progress, tasks, risks, recommendations, or uploaded PDFs.
             </div>
           ) : (
             history.map((turn) => (
@@ -276,9 +287,9 @@ export function CopilotPage() {
                   }}
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.35rem", gap: "0.5rem" }}>
-                    <strong style={{ fontSize: "0.8rem", color: "#2563eb" }}>PM Copilot</strong>
+                    <strong style={{ fontSize: "0.8rem", color: "#2563eb" }}>AI Assistant</strong>
                     <span className="badge badge-slate">
-                      {turn.answer_mode === "gemini" ? "Gemini" : "Extractive Evidence"}
+                      {turn.answer_mode === "gemini" ? "AI Response" : "Document Summary"}
                     </span>
                   </div>
                   <div style={{ whiteSpace: "pre-line", color: "#0f172a" }}>{turn.answer}</div>
@@ -286,7 +297,7 @@ export function CopilotPage() {
                   {turn.shap_highlights && turn.shap_highlights.length > 0 && (
                     <div style={{ marginTop: "0.6rem", paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
-                        SHAP Risk Drivers
+                        Key Risk Drivers
                       </div>
                       {turn.shap_highlights.map((sh) => (
                         <div key={sh.task_title} style={{ fontSize: "0.8rem", color: "#334155" }}>
@@ -335,7 +346,7 @@ export function CopilotPage() {
         >
           <input
             className="input"
-            placeholder="Ask Copilot about tasks, risks, SHAP drivers, or PDF documents..."
+            placeholder="Ask about project progress, tasks, risks, or documents..."
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             required

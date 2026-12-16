@@ -22,7 +22,7 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { analyticsApi, projectsApi, ragApi } from "../api/client.js";
+import { analyticsApi, projectsApi } from "../api/client.js";
 import { GanttChart } from "../components/GanttChart.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 
@@ -38,7 +38,6 @@ export function ReportsPage() {
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState("");
   const [overview, setOverview] = useState(null);
-  const [ragBench, setRagBench] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState("");
   const [error, setError] = useState("");
@@ -47,14 +46,12 @@ export function ReportsPage() {
     setLoading(true);
     setError("");
     try {
-      const [projList, overviewData, ragData] = await Promise.all([
+      const [projList, overviewData] = await Promise.all([
         projectsApi.list(),
         analyticsApi.overview(projectId),
-        ragApi.benchmark().catch(() => null),
       ]);
       setProjects(projList);
       setOverview(overviewData);
-      setRagBench(ragData);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load analytics.");
     } finally {
@@ -112,7 +109,6 @@ export function ReportsPage() {
   }
 
   const kpis = overview?.kpis;
-  const lim = overview?.model_limitations;
 
   return (
     <div style={{ display: "grid", gap: "1rem" }}>
@@ -123,7 +119,7 @@ export function ReportsPage() {
             Project Analytics, Gantt Timeline &amp; Reports
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Progress, assignee workload, overdue breakdown, ML risk distribution, and downloadable PDF/CSV reports
+            Project progress, team workload, overdue tasks, risk breakdown, and PDF/CSV/JSON exports
           </span>
         </div>
 
@@ -185,13 +181,13 @@ export function ReportsPage() {
         </div>
       </div>
 
-      {lim && (
+      {overview && (
         <div className="alert alert-info" style={{ marginBottom: 0 }}>
           <Info size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
           <span>
-            <strong>Scientific Transparency &amp; Limitations:</strong> {lim.disclaimer}{" "}
-            ({lim.model_name}: Holdout Test ROC-AUC={lim.holdout_test_roc_auc}, PR-AUC=
-            {lim.holdout_test_pr_auc}, FPR={lim.holdout_test_fpr}).
+            <strong>Prediction Limitations Note:</strong> Effort-overrun risk estimates are
+            advisory indicators based on historical patterns and are distinct from calendar
+            deadlines.
           </span>
         </div>
       )}
@@ -264,7 +260,7 @@ export function ReportsPage() {
 
             <div className="card">
               <h4 className="card-title" style={{ marginBottom: "0.75rem" }}>
-                ML Effort-Overrun Risk Distribution
+                Effort-Overrun Risk Distribution
               </h4>
               {kpis.total_tasks === 0 ? (
                 <p style={{ color: "#64748b", margin: 0 }}>Add tasks to compute risk distribution.</p>
@@ -325,90 +321,6 @@ export function ReportsPage() {
             </h4>
             <GanttChart tasks={overview.gantt_timeline} />
           </div>
-
-          {/* Neutral RAG Ablation Comparison */}
-          {ragBench?.expanded && (
-            <div className="card">
-              <div className="card-header">
-                <h4 className="card-title">
-                  Phase 5 Expanded RAG Benchmark (30 Queries, 24 Pages — Empirical Results)
-                </h4>
-                <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
-                  BM25, Semantic, and Hybrid RRF are all retained; Semantic scored highest on this 30-query paraphrase-heavy suite
-                </span>
-              </div>
-              <div className="table-wrap">
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Retrieval Mode</th>
-                      <th>MRR</th>
-                      <th>nDCG@5</th>
-                      <th>Recall@1</th>
-                      <th>Recall@3</th>
-                      <th>Recall@5</th>
-                      <th>Precision@1</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {Object.entries(ragBench.expanded.modes).map(([mode, m]) => (
-                      <tr key={mode}>
-                        <td style={{ fontWeight: 600, textTransform: "uppercase" }}>{mode}</td>
-                        <td>{m.mrr}</td>
-                        <td>{m["ndcg@5"]}</td>
-                        <td>{m["recall@1"]}</td>
-                        <td>{m["recall@3"]}</td>
-                        <td>{m["recall@5"]}</td>
-                        <td>{m["precision@1"]}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
-
-          {(ragBench?.phase7?.gemini_qa || ragBench?.phase9_comparative?.table3_head_to_head) && (
-            <div className="card">
-              <div className="card-header">
-                <h4 className="card-title">
-                  Phase 7 &amp; Phase 9 Empirical RAG &amp; Baseline Benchmark Summary
-                </h4>
-                <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
-                  Saved experimental metrics from Phase 7 (live Gemini traps) &amp; Phase 9 (Alam et al. IEEE Access 2025)
-                </span>
-              </div>
-              <div className="kpi-grid" style={{ marginBottom: 0 }}>
-                {ragBench?.phase7?.gemini_qa && (
-                  <div className="kpi-card">
-                    <div className="kpi-top">Phase 7 Live Gemini Q&amp;A (n=28)</div>
-                    <div className="kpi-value" style={{ fontSize: "1.15rem" }}>
-                      {((ragBench.phase7.gemini_qa.answer_correctness_rate || 0) * 100).toFixed(1)}% Correct
-                    </div>
-                    <div className="kpi-sub">
-                      Citation Prec:{" "}
-                      {((ragBench.phase7.gemini_qa.citation_precision_retrieved || 0) * 100).toFixed(0)}% · Traps Refused:{" "}
-                      {((ragBench.phase7.gemini_qa.unanswerable_handled_rate || 0) * 100).toFixed(0)}%
-                    </div>
-                  </div>
-                )}
-                {ragBench?.phase9_comparative?.table3_head_to_head && (
-                  <div className="kpi-card">
-                    <div className="kpi-top">Phase 9 Table 3 Head-to-Head (n=7)</div>
-                    <div className="kpi-value" style={{ fontSize: "1.15rem" }}>
-                      {((ragBench.phase9_comparative.table3_head_to_head.our_hybrid_rag_raw?.strict_fact_correct_rate || 0) * 100).toFixed(1)}% vs{" "}
-                      {((ragBench.phase9_comparative.table3_head_to_head.alam_table3?.strict_fact_correct_rate || 0) * 100).toFixed(1)}%
-                    </div>
-                    <div className="kpi-sub">
-                      Ours Latency:{" "}
-                      {ragBench.phase9_comparative.table3_head_to_head.our_hybrid_rag_raw?.latency_sec_mean}s vs Baseline{" "}
-                      {ragBench.phase9_comparative.table3_head_to_head.alam_table3?.reported_latency_sec_mean}s
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
         </>
       )}
     </div>

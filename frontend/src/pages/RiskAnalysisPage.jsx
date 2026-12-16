@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   AlertCircle,
   AlertTriangle,
@@ -52,7 +52,7 @@ function ShapChart({ contributions }) {
           <Tooltip
             formatter={(value, _name, item) => [
               `${Number(value).toFixed(4)} (val=${item?.payload?.value})`,
-              "SHAP",
+              "Impact",
             ]}
           />
           <ReferenceLine x={0} stroke="#0f172a" />
@@ -111,6 +111,8 @@ function RecommendationsList({ items }) {
 }
 
 export function RiskAnalysisPage() {
+  const [searchParams] = useSearchParams();
+  const showResearchTab = searchParams.get("research") === "1";
   const [activeTab, setActiveTab] = useState("assessment");
   const [projects, setProjects] = useState([]);
   const [selectedProjectId, setSelectedProjectId] = useState("");
@@ -207,7 +209,7 @@ export function RiskAnalysisPage() {
     return (
       <div className="loading-box">
         <Loader2 size={22} className="spin" />
-        <span>Loading ML Risk Analysis & SHAP engine...</span>
+        <span>Loading Risk Analysis...</span>
       </div>
     );
   }
@@ -218,10 +220,10 @@ export function RiskAnalysisPage() {
         <div>
           <h3 className="card-title" style={{ fontSize: "1.18rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
             <ShieldAlert size={20} color="#2563eb" />
-            ML Effort Overrun Risk & SHAP Explainability
+            Risk Analysis
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Trained on verified JOSSE Jira issues using strict prediction-time features
+            Estimate task effort-overrun risk, explore key risk factors, and simulate schedule scenarios
           </span>
         </div>
 
@@ -242,25 +244,24 @@ export function RiskAnalysisPage() {
             <Sliders size={15} />
             <span>What-If Simulator</span>
           </button>
-          <button
-            type="button"
-            className={`btn ${activeTab === "benchmark" ? "btn-primary" : "btn-secondary"} btn-sm`}
-            onClick={() => setActiveTab("benchmark")}
-          >
-            <FlaskConical size={15} />
-            <span>Research Benchmark</span>
-          </button>
+          {showResearchTab && (
+            <button
+              type="button"
+              className={`btn ${activeTab === "benchmark" ? "btn-primary" : "btn-secondary"} btn-sm`}
+              onClick={() => setActiveTab("benchmark")}
+            >
+              <FlaskConical size={15} />
+              <span>Research Benchmark</span>
+            </button>
+          )}
         </div>
       </div>
 
       <div className="alert alert-info" style={{ marginBottom: "1rem" }}>
         <Info size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
         <span>
-          <strong>Methodological Distinction:</strong>{" "}
-          {benchmark?.distinction_note ||
-            "ML probabilities predict Effort Overrun risk (Time Spent > Original Estimate) separately from calendar Due Date overdue status."}{" "}
-          Selected model: <strong>{benchmark?.selected_model}</strong> · Thresholds: Low (&lt;30%),
-          Medium (30–55%), High (55–75%), Critical (&ge;75%).
+          <strong>Advisory Note:</strong> Risk probabilities estimate effort-overrun likelihood
+          and are advisory indicators, not guaranteed deadline predictions.
         </span>
       </div>
 
@@ -313,7 +314,7 @@ export function RiskAnalysisPage() {
           {projects.length === 0 ? (
             <div className="card" style={{ textAlign: "center", padding: "2.25rem" }}>
               <p style={{ margin: "0 0 1rem", color: "#64748b" }}>
-                Create a project and add tasks to run ML risk assessment and SHAP explanations.
+                Create a project and add tasks to evaluate effort-overrun risk and recommendations.
               </p>
               <Link to="/projects" className="btn btn-primary">
                 Go to Projects
@@ -322,7 +323,7 @@ export function RiskAnalysisPage() {
           ) : loadingRisk ? (
             <div className="loading-box">
               <Loader2 size={22} className="spin" />
-              <span>Running ML predictions & SHAP attributions...</span>
+              <span>Analyzing project risk factors...</span>
             </div>
           ) : assessment ? (
             <>
@@ -392,7 +393,7 @@ export function RiskAnalysisPage() {
                     <div className="card-header">
                       <h4 className="card-title">Task Risk Rankings</h4>
                       <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
-                        Click a task to inspect SHAP explanation
+                        Click a task to inspect key risk factors
                       </span>
                     </div>
                     <div className="table-wrap">
@@ -450,7 +451,7 @@ export function RiskAnalysisPage() {
                         <div>
                           <h4 className="card-title">{selectedTask.title}</h4>
                           <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
-                            {selectedTask.task_code} · Model: {selectedTask.model_name}
+                            {selectedTask.task_code} · {selectedTask.planned_hours}h planned
                           </span>
                         </div>
                         <div style={{ textAlign: "right" }}>
@@ -462,7 +463,7 @@ export function RiskAnalysisPage() {
                       </div>
 
                       <h5 style={{ margin: "0 0 0.4rem", fontSize: "0.88rem" }}>
-                        SHAP Local Feature Contributions (Red = Increases Risk, Green = Decreases)
+                        Key Risk Factors (Red = Increases Risk, Green = Reduces Risk)
                       </h5>
                       <ShapChart contributions={selectedTask.shap_contributions} />
 
@@ -577,12 +578,12 @@ export function RiskAnalysisPage() {
 
           <div className="card">
             <h4 className="card-title" style={{ marginBottom: "0.9rem" }}>
-              Simulation Output & SHAP Explanation
+              Simulation Output &amp; Key Risk Factors
             </h4>
             {!whatIfResult ? (
               <p style={{ color: "#64748b", margin: 0 }}>
-                Adjust the hypothetical task attributes and click &ldquo;Predict & Explain&rdquo;
-                to inspect predicted effort overrun risk and SHAP feature attributions.
+                Adjust the hypothetical task attributes and click &ldquo;Predict &amp; Explain&rdquo;
+                to inspect estimated effort-overrun risk and key contributing factors.
               </p>
             ) : (
               <>
@@ -591,9 +592,6 @@ export function RiskAnalysisPage() {
                     {(whatIfResult.effort_overrun_probability * 100).toFixed(1)}%
                   </div>
                   <RiskBadge level={whatIfResult.risk_level} />
-                  <span style={{ fontSize: "0.82rem", color: "#64748b" }}>
-                    ({whatIfResult.model_name})
-                  </span>
                 </div>
                 <ShapChart contributions={whatIfResult.shap_contributions} />
                 <h5 style={{ margin: "0.9rem 0 0.5rem", fontSize: "0.88rem" }}>
@@ -606,7 +604,7 @@ export function RiskAnalysisPage() {
         </div>
       )}
 
-      {activeTab === "benchmark" && benchmark && (
+      {showResearchTab && activeTab === "benchmark" && benchmark && (
         <div style={{ display: "grid", gap: "1rem" }}>
           <div className="card">
             <div className="card-header">

@@ -145,8 +145,15 @@ describe("Phase 3 Frontend Shell", () => {
     }
 
     expect(
-      await screen.findByText(/Documents & Hybrid RAG \(BM25 \+ ChromaDB \+ RRF\)/i)
+      await screen.findByRole("heading", { name: /^Project Documents$/i })
     ).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /Ask Your Documents/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Advanced Options/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Search Chunks/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Hybrid RAG/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/BM25/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ChromaDB/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/MongoDB Atlas/i)).not.toBeInTheDocument();
   });
 
   it("renders AI Copilot page integrated with project and retrieval selectors", async () => {
@@ -182,9 +189,12 @@ describe("Phase 3 Frontend Shell", () => {
     );
 
     expect(
-      await screen.findByText(/AI Project Copilot \(Dashboard \+ PDFs \+ ML \+ SHAP\)/i)
+      await screen.findByRole("heading", { name: /^AI Project Assistant$/i })
     ).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Send/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Advanced/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /New Session/i })).toBeInTheDocument();
+    expect(screen.queryByText(/SHAP/i)).not.toBeInTheDocument();
   });
 
   it("renders Reports & Analytics page with Gantt timeline and PDF/CSV export buttons", async () => {
@@ -284,6 +294,11 @@ describe("Phase 3 Frontend Shell", () => {
     expect(screen.getByRole("button", { name: /Export PDF/i })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Export CSV/i })).toBeInTheDocument();
     expect(screen.getByText(/Verify Gantt Rendering/i)).toBeInTheDocument();
+    expect(screen.getByText(/Prediction Limitations Note/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Phase 5/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Phase 7/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Phase 9/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/ROC-AUC/i)).not.toBeInTheDocument();
   });
 
   it("renders Risk Analysis page with ML benchmark data when authenticated", async () => {
@@ -341,8 +356,11 @@ describe("Phase 3 Frontend Shell", () => {
       </MemoryRouter>
     );
 
-    expect(await screen.findByText(/ML Effort Overrun Risk & SHAP Explainability/i)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: /Research Benchmark/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /Project Risk/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /What-If Simulator/i })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: /^Risk Analysis$/i, level: 3 })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Research Benchmark/i })).not.toBeInTheDocument();
+    expect(screen.queryByText(/JOSSE/i)).not.toBeInTheDocument();
   });
 });
 
@@ -381,6 +399,9 @@ describe("Stage 1 UI Corrections & Core Pages", () => {
         </ToastProvider>
       </MemoryRouter>
     );
+
+    const toggleBtn = await screen.findByRole("button", { name: /Show System Status/i });
+    fireEvent.click(toggleBtn);
 
     const alerts = await screen.findAllByText(/Service health probe failed/i);
     expect(alerts.length).toBeGreaterThanOrEqual(1);
@@ -461,8 +482,9 @@ describe("Stage 1 UI Corrections & Core Pages", () => {
     fireEvent.change(input, { target: { value: "What is the scope?" } });
     fireEvent.click(screen.getByRole("button", { name: /Ask Documents/i }));
 
-    expect(await screen.findByText(/Gemini \(gemini-3\.5-flash-lite\) · HYBRID/i)).toBeInTheDocument();
+    expect(await screen.findByText(/AI \(gemini-3\.5-flash-lite\)/i)).toBeInTheDocument();
     expect(screen.queryByText(/Gemini 2\.5 Flash/i)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Advanced Options/i }));
     expect(screen.getByRole("button", { name: /Search Chunks/i })).toBeInTheDocument();
   });
 
@@ -524,8 +546,76 @@ describe("Stage 1 UI Corrections & Core Pages", () => {
       </MemoryRouter>
     );
 
+    expect(await screen.findByRole("heading", { name: /^Task Management$/i })).toBeInTheDocument();
     const delBtn = await screen.findByRole("button", { name: /Delete Confirm Delete Modal Task/i });
     fireEvent.click(delBtn);
     expect(await screen.findByRole("dialog", { name: /Delete Task/i })).toBeInTheDocument();
+  });
+
+  it("renders clean Dashboard and Sidebar without technical database footer text", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.includes("/analytics/overview")) {
+        return new Response(
+          JSON.stringify({
+            kpis: {
+              total_projects: 2,
+              active_projects: 2,
+              total_tasks: 5,
+              completed_tasks: 2,
+              in_progress_tasks: 2,
+              blocked_tasks: 1,
+              overdue_tasks: 1,
+              due_soon_tasks: 1,
+              completion_rate: 40,
+              avg_progress: 55,
+              total_planned_hours: 32,
+            },
+            status_breakdown: [],
+            priority_breakdown: [],
+            risk_distribution: [],
+            overdue_by_priority: [],
+            workload_by_assignee: [],
+            project_progress: [],
+            gantt_timeline: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify([]), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/dashboard"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    expect(
+      await screen.findByText(/Live project progress, task completion, workload, and upcoming deadlines/i)
+    ).toBeInTheDocument();
+    expect(screen.getByText(/AI Project Management/i)).toBeInTheDocument();
+    expect(screen.queryByText(/MongoDB Atlas/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/v0\.7\.0/i)).not.toBeInTheDocument();
   });
 });

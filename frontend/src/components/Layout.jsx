@@ -70,7 +70,7 @@ export function Layout() {
               </button>
             )}
           </div>
-          <div className="sidebar-brand-sub">AI Project Management Copilot</div>
+          <div className="sidebar-brand-sub">AI Project Management</div>
         </div>
 
         <nav className="sidebar-nav" aria-label="Sidebar navigation">
@@ -89,11 +89,6 @@ export function Layout() {
             </NavLink>
           ))}
         </nav>
-
-        <div className="sidebar-footer">
-          <div>Database: MongoDB Atlas</div>
-          <div style={{ marginTop: "0.2rem", color: "#64748b" }}>pm_copilot · v0.7.0</div>
-        </div>
       </aside>
 
       <div className="main-area">
