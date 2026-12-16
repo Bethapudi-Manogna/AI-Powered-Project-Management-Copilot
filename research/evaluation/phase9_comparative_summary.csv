@@ -1,0 +1,12 @@
+benchmark,system,n,count_cosine,tfidf_cosine,minilm_semantic,fact_recall,grounded_rate,citation_accuracy,latency_sec_mean
+"Table 3 (n=7, Head-to-Head)",Alam et al. (OpenAssistant SFT-1 12B),7,0.565951,0.444891,0.774393,0.764286,,,4.667
+"Table 3 (n=7, Head-to-Head)",Our Hybrid RAG + Gemini (Raw w/ Citations),7,0.579465,0.477291,0.759746,0.892857,0.8571,1.0,1.519
+"Table 3 (n=7, Head-to-Head)",Our Hybrid RAG + Gemini (Citation Tags Stripped),7,0.640613,0.55067,0.837621,0.892857,0.8571,1.0,1.519
+Tables 5-6 (n=5),Alam et al. Table 5/6,5,0.411406,0.274416,0.708938,0.76666,,,
+Tables 5-6 (n=5),ChatPDF (Table 5),5,0.621711,0.520701,0.851498,1.0,,,
+Tables 5-6 (n=5),SciSummary (Table 6),5,0.703698,0.599526,0.894579,0.9,,,
+Tables 5-6 (n=5),Our Hybrid RAG + Gemini (Raw),5,0.592216,0.488908,0.763835,0.85,,,
+Expanded EkhushBD (n=28),Our Hybrid RAG + Gemini (Raw w/ Citations),28,0.652643,0.537389,0.702012,0.9375,0.8929,0.9643,1.583
+Expanded EkhushBD (n=28),Our Hybrid RAG + Gemini (Citation Tags Stripped),28,0.737348,0.644103,0.815137,0.9375,0.8929,0.9643,1.583
+"Alam et al. Private Analysis.csv (n=28, Reported)",Alam et al. Reported Full (USE-v4 semantic),28,0.808,,0.8521,,,,4-7
+"Alam et al. Notebook Rows 0-8 (Open-Ended, n=9)",Alam et al. Open-Ended Subset (USE-v4 semantic),9,0.427091,,0.565548,,,,

@@ -201,13 +201,35 @@ P7 (24q+4t) & Hybrid RRF & \textbf{0.9722} & \textbf{0.9725} & \textbf{1.0000} &
 \end{tabular}
 \end{table}
 
+\subsection*{D. Comparative Evaluation vs. Alam et al. (IEEE Access 2025)}
+Inspection of the public companion notebook (\texttt{SPM-project-repo}) for Alam et al.~\cite{alam2025copilot} shows that headline means (0.8080 \texttt{CountVectorizer} cosine, 0.8521 USE-v4 semantic) span 28 missing \texttt{Analysis.csv} rows split bimodally between 9 open-ended probes (0.4271 / 0.5655) and 19 near-verbatim rows (0.9886 / 0.9880; 16 exact 1.0 ties). On published Table~3 ($n=7$) over the same 65-page \texttt{EkhushBD} SRS PDF (Table~\ref{tab:comparative} and Fig.~5), Hybrid RRF + Gemini doubles strict factual correctness (85.71\% vs.\ 42.86\%), improves key-fact recall (+12.86~pp to 89.29\%) and \texttt{CountVectorizer} cosine (+1.35~pp raw, +7.47~pp without citation tags), and responds 3.07$\times$ faster (1.52~s vs.\ 4.67~s). Across all 28 reconstructed \texttt{EkhushBD} queries (0 fallbacks, ONNX \texttt{all-MiniLM-L6-v2}), our pipeline achieves 93.75\% fact recall, 96.43\% strict citation accuracy, and 89.29\% groundedness in 1.58~s (-15.54~pp raw cosine / -7.07~pp clean vs.\ the mixed 0.8080 headline, and +22.56~pp vs.\ the 9 open-ended notebook rows).
+
+\begin{table*}[t]
+\centering
+\caption{Phase 9 Comparative Evaluation on the EkhushBD Baseline Corpus (CountVec Cosine, ONNX MiniLM Semantic, RAG Quality)}
+\label{tab:comparative}
+\begin{tabular}{llccccccc}
+\toprule
+Subset (n) & System & CountCos & TF-IDF & Semantic & FactRec & Correct & Cited & Lat (s) \\
+\midrule
+Table 3 (7) & Alam et al. (SFT-1 12B) & 0.5660 & 0.4449 & 0.7744 & 0.7643 & 0.4286 & --- & 4.67 \\
+Table 3 (7) & \textbf{Ours (Raw w/ Citations)} & \textbf{0.5795} & \textbf{0.4773} & 0.7597 & \textbf{0.8929} & \textbf{0.8571} & \textbf{1.0000} & \textbf{1.52} \\
+Table 3 (7) & \textbf{Ours (Citation-Stripped)} & \textbf{0.6406} & \textbf{0.5507} & \textbf{0.8376} & \textbf{0.8929} & \textbf{0.8571} & \textbf{1.0000} & \textbf{1.52} \\
+\midrule
+Expanded (28) & \textbf{Ours (Raw / Clean)} & 0.6526 / 0.7373 & 0.5374 / 0.6441 & 0.7020 / 0.8151 & \textbf{0.9375} & \textbf{0.9286} & \textbf{0.9643} & \textbf{1.58} \\
+NB Open (9) & Alam Rows 0--8 (USE-v4$\dagger$) & 0.4271 & --- & 0.5655$\dagger$ & --- & --- & --- & --- \\
+Headline (28) & Alam Private \texttt{Analysis.csv} & 0.8080 & --- & 0.8521$\dagger$ & --- & --- & --- & 4--7 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
 \section{Research Limitations}
-Key limitations documented in this study include: (1) static JOSSE CSVs omit historical changelogs, and 81.96\% of external Apache issues exhibited post-creation field edits (22.14\% mutable \texttt{Original Estimate}); (2) 15.54\% unresolved external issues cause conservative right-censoring; (3) sparse \texttt{Due Date} coverage (93.3\%--96.8\% missing) restricts prediction strictly to effort overrun rather than missed calendar deadlines; (4) while JOSSE carries explicit CC-BY-4.0 / MIT licenses, live ASF Jira exports carry Apache-2.0 contributor governance without a standalone OSI open-data dataset license file; (5) Phase 7 RAG documents and relevance annotations are internally author-curated rather than independent third-party human judgments; and (6) live Gemini calls add $\approx 5.93\text{ s}$ latency over 0.30~s retrieval and require model fallback resilience during external \texttt{503} demand spikes.
+Key limitations documented in this study include: (1) static JOSSE CSVs omit historical changelogs, and 81.96\% of external Apache issues exhibited post-creation field edits (22.14\% mutable \texttt{Original Estimate}); (2) 15.54\% unresolved external issues cause conservative right-censoring; (3) sparse \texttt{Due Date} coverage (93.3\%--96.8\% missing) restricts prediction strictly to effort overrun rather than missed calendar deadlines; (4) while JOSSE carries explicit CC-BY-4.0 / MIT licenses, live ASF Jira exports carry Apache-2.0 contributor governance without a standalone OSI open-data dataset license file; (5) Phase 7 RAG documents and relevance annotations are internally author-curated rather than independent third-party human judgments; (6) Phase 9 external baseline comparison~\cite{alam2025copilot} is constrained by omitted \texttt{Analysis.csv} rows, embedded Q\&A text inside \texttt{Dataset\_for\_ChatBot.pdf} pp.~48--64, \texttt{all-MiniLM-L6-v2} vs.\ USE-v4 semantic encoder variance, and page-isolated chunking triggering \texttt{T3\_Q1}'s conservative abstention; and (7) live Gemini calls add $\approx$1.3--5.9~s latency over 0.30~s retrieval and require model fallback resilience during external \texttt{503} demand spikes.
 
 \section{Conclusion and Future Scope}
 We presented an integrated, audit-verified Project Management Copilot bridging zero-leakage Jira effort-overrun prediction, SHAP explanations, mitigation playbooks, and page-cited Hybrid RAG. Empirical findings confirm that causal min-heap history provides the primary ML lift, external changelog mutability and censoring substantially influence raw Jira labels, and resilient multi-model Gemini routing achieves zero-hallucination grounded synthesis alongside neutral reporting of mixed retrieval ablations. Future work includes ingesting full Jira changelog histories at training and inference time to eliminate post-creation mutability, survival-aware modeling for unresolved tickets, cross-ecosystem adaptive ensembling, and third-party human-annotated enterprise RAG benchmarks with streaming responses.
 
-\begin{thebibliography}{10}
+\begin{thebibliography}{11}
 \bibitem{alhamed2022icsme} M. Alhamed and T. Storer, ``Evaluation of Context-Aware Language Models and Experts for Effort Estimation of Software Maintenance Issues,'' in \emph{Proc. IEEE Int. Conf. Softw. Maintenance and Evolution (ICSME)}, 2022, pp. 129--138, doi: \url{10.1109/ICSME55016.2022.00020}.
 \bibitem{alhamed2022josse} M. Alhamed and T. Storer, ``JOSSE: A Software Development Effort Dataset Annotated with Expert Estimates,'' Zenodo, Aug. 25, 2022, doi: \url{10.5281/zenodo.7022735}.
 \bibitem{lundberg2017shap} S. M. Lundberg and S.-I. Lee, ``A Unified Approach to Interpreting Model Predictions,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017, pp. 4766--4777.
@@ -218,6 +240,7 @@ We presented an integrated, audit-verified Project Management Copilot bridging z
 \bibitem{robertson2009bm25} S. E. Robertson and H. Zaragoza, ``The Probabilistic Relevance Framework: BM25 and Beyond,'' \emph{Found. Trends Inf. Retr.}, vol. 4, no. 1--2, pp. 1--174, 2009, doi: \url{10.1561/1500000019}.
 \bibitem{cormack2009rrf} G. V. Cormack, C. L. A. Clarke, and S. B\"{u}ttcher, ``Reciprocal rank fusion outperforms condorcet and individual rank learning methods,'' in \emph{Proc. 32nd Int. ACM SIGIR Conf.}, 2009, pp. 758--759, doi: \url{10.1145/1571941.1572114}.
 \bibitem{breiman2001rf} L. Breiman, ``Random Forests,'' \emph{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001, doi: \url{10.1023/A:1010933404324}.
+\bibitem{alam2025copilot} K. Alam, M. H. Bhuiyan, M. S. Islam, A. H. Chowdhury, Z. A. Bhuiyan, and S. Ahmmed, ``Co-Pilot for Project Managers: Developing a PDF-Driven AI Chatbot for Facilitating Project Management,'' \emph{IEEE Access}, vol. 13, pp. 43079--43096, 2025, doi: \url{10.1109/ACCESS.2025.3548519}.
 \end{thebibliography}
 
 \end{document}
