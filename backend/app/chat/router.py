@@ -11,10 +11,14 @@ from pydantic import BaseModel, Field
 from app.auth.dependencies import get_current_user
 from app.core.config import Settings, get_settings
 from app.core.database import get_db
-from app.core.utils import get_owned_project, utc_now, utc_today
+from app.core.utils import compute_task_rollup, get_owned_project, utc_now, utc_today
 from app.ml.schemas import RecommendationItem
-from app.ml.service import EffortOverrunPredictor, get_predictor
-from app.rag.qa_service import DEFAULT_GEMINI_MODEL, generate_grounded_answer
+from app.ml.service import EffortOverrunPredictor, get_predictor, summarize_project_risk
+from app.rag.qa_service import (
+    DEFAULT_GEMINI_MODEL,
+    GEMINI_MODEL_CANDIDATES,
+    generate_grounded_answer,
+)
 from app.rag.retriever import retrieve_chunks
 from app.rag.schemas import CitationItem, RetrievalMode
 from app.rag.vector_store import VectorStoreManager, get_vector_store
@@ -96,15 +100,27 @@ async def verify_gemini_connection(
         }
     try:
         client = genai.Client(api_key=settings.GEMINI_API_KEY)
-        resp = client.models.generate_content(
-            model=DEFAULT_GEMINI_MODEL,
-            contents="Reply with OK.",
-        )
+        last_exc_name = "UnknownError"
+        for model_name in GEMINI_MODEL_CANDIDATES:
+            try:
+                resp = client.models.generate_content(
+                    model=model_name,
+                    contents="Reply with OK.",
+                )
+                if (resp.text or "").strip():
+                    return {
+                        "configured": True,
+                        "verified": True,
+                        "model": model_name,
+                        "detail": f"Live Gemini API call succeeded ({model_name}).",
+                    }
+            except Exception as exc:  # pragma: no cover - external network dependent
+                last_exc_name = exc.__class__.__name__
         return {
             "configured": True,
-            "verified": bool((resp.text or "").strip()),
+            "verified": False,
             "model": DEFAULT_GEMINI_MODEL,
-            "detail": "Live Gemini API call succeeded.",
+            "detail": f"Gemini verification failed across candidates ({last_exc_name}).",
         }
     except Exception as exc:  # pragma: no cover - external network dependent
         return {
@@ -142,19 +158,16 @@ async def chat_with_copilot(
     for t in tasks:
         tasks_by_proj.setdefault(t["project_id"], []).append(t)
 
-    total_tasks = len(tasks)
-    completed = sum(1 for t in tasks if t.get("status") == "completed")
-    blocked = sum(1 for t in tasks if t.get("status") == "blocked")
+    rollup = compute_task_rollup(tasks, today)
     overdue_titles = [
         t["title"]
         for t in tasks
         if t.get("status") != "completed" and date.fromisoformat(t["deadline"]) < today
     ]
-    avg_progress = (
-        round(sum(int(t.get("progress", 0)) for t in tasks) / total_tasks, 1)
-        if total_tasks
-        else 0.0
-    )
+    total_tasks = rollup["task_count"]
+    completed = rollup["completed_tasks"]
+    blocked = rollup["blocked_tasks"]
+    avg_progress = rollup["avg_progress"]
 
     dashboard_snapshot = {
         "project_count": len(projects_scope),
@@ -182,8 +195,9 @@ async def chat_with_copilot(
         )
         for t in tasks
     ]
+    risk_summary = summarize_project_risk(all_preds)
     open_preds = sorted(
-        [p for p in all_preds if p.status != "completed"],
+        risk_summary["open_preds"],
         key=lambda x: x.effort_overrun_probability,
         reverse=True,
     )
@@ -194,21 +208,10 @@ async def chat_with_copilot(
     recommendations: list[RecommendationItem] = []
 
     if all_preds:
-        probs = [p.effort_overrun_probability for p in open_preds] if open_preds else [0.0]
-        mean_p = sum(probs) / len(probs)
-        max_p = max(probs)
-        proj_score = round(0.5 * mean_p + 0.5 * max_p, 4) if open_preds else 0.0
-        proj_level = (
-            "Critical"
-            if proj_score >= 0.75
-            else "High"
-            if proj_score >= 0.55
-            else "Medium"
-            if proj_score >= 0.30
-            else "Low"
-        )
-        high_c = sum(1 for p in open_preds if p.risk_level == "High")
-        crit_c = sum(1 for p in open_preds if p.risk_level == "Critical")
+        proj_score = risk_summary["project_risk_score"]
+        proj_level = risk_summary["project_risk_level"]
+        high_c = risk_summary["high_risk_tasks"]
+        crit_c = risk_summary["critical_risk_tasks"]
         ml_snapshot = {
             "project_risk_level": proj_level,
             "project_risk_score": proj_score,
@@ -246,6 +249,20 @@ async def chat_with_copilot(
     )
     recs_ctx = "; ".join(f"[{r.category}] {r.title} - {r.action}" for r in recommendations)
 
+    history_query: dict[str, Any] = {"owner_id": owner_id}
+    if payload.project_id:
+        history_query["project_id"] = payload.project_id
+    if payload.session_id:
+        history_query["session_id"] = payload.session_id
+    prior_turns = (
+        await db["chat_messages"].find(history_query).sort("created_at", -1).to_list(4)
+    )
+    prior_turns.reverse()
+    conversation_ctx = "\n".join(
+        f"User: {t.get('message', '')[:300]}\nCopilot: {t.get('answer', '')[:450]}"
+        for t in prior_turns
+    )
+
     chunks = await retrieve_chunks(
         db=db,
         vector_store=vector_store,
@@ -264,6 +281,7 @@ async def chat_with_copilot(
         ml_context=ml_ctx,
         shap_context=shap_ctx,
         recommendations_context=recs_ctx,
+        conversation_context=conversation_ctx,
     )
 
     now = utc_now()
@@ -328,3 +346,22 @@ async def get_chat_history(
         )
         for d in docs
     ]
+
+
+@router.delete("/history")
+async def clear_chat_history(
+    project_id: str | None = Query(default=None),
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: Any = Depends(get_db),
+) -> dict[str, Any]:
+    """Delete Copilot chat history scoped to the authenticated user (and optional project)."""
+    owner_id = current_user["id"]
+    query: dict[str, Any] = {"owner_id": owner_id}
+    if project_id:
+        await get_owned_project(db, project_id, owner_id)
+        query["project_id"] = project_id
+    res = await db["chat_messages"].delete_many(query)
+    return {
+        "message": "Chat history cleared successfully.",
+        "deleted_count": res.deleted_count,
+    }

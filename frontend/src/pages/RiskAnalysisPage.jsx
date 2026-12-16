@@ -130,6 +130,7 @@ export function RiskAnalysisPage() {
     priority: "high",
     dependency_count: 2,
     has_assignee: true,
+    start_date: "",
   });
   const [whatIfResult, setWhatIfResult] = useState(null);
   const [runningWhatIf, setRunningWhatIf] = useState(false);
@@ -192,6 +193,7 @@ export function RiskAnalysisPage() {
         ...whatIfForm,
         planned_hours: Number(whatIfForm.planned_hours || 0),
         dependency_count: Number(whatIfForm.dependency_count || 0),
+        start_date: whatIfForm.start_date || null,
       });
       setWhatIfResult(result);
     } catch (err) {
@@ -545,6 +547,16 @@ export function RiskAnalysisPage() {
                     onChange={(e) =>
                       setWhatIfForm({ ...whatIfForm, dependency_count: e.target.value })
                     }
+                  />
+                </div>
+                <div className="field">
+                  <label htmlFor="wi-start">Planned Start Date (optional)</label>
+                  <input
+                    id="wi-start"
+                    className="input"
+                    type="date"
+                    value={whatIfForm.start_date}
+                    onChange={(e) => setWhatIfForm({ ...whatIfForm, start_date: e.target.value })}
                   />
                 </div>
               </div>

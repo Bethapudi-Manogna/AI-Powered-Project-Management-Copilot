@@ -90,6 +90,45 @@ class TaskUpdate(BaseModel):
     progress: int | None = Field(default=None, ge=0, le=100)
     dependencies: list[str] | None = None
 
+    @field_validator("title")
+    @classmethod
+    def clean_title(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if len(cleaned) < 2:
+            raise ValueError("Task title must be at least 2 characters.")
+        return cleaned
+
+    @field_validator("task_code")
+    @classmethod
+    def clean_code(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip().upper()
+        return cleaned or None
+
+    @field_validator("assignee")
+    @classmethod
+    def clean_assignee(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        return value.strip() or "Unassigned"
+
+    @field_validator("dependencies")
+    @classmethod
+    def clean_dependencies(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return None
+        seen: set[str] = set()
+        cleaned_list: list[str] = []
+        for item in value:
+            token = item.strip()
+            if token and token not in seen:
+                seen.add(token)
+                cleaned_list.append(token)
+        return cleaned_list
+
 
 class TaskResponse(BaseModel):
     """Serialized task including computed overdue and schedule indicators."""

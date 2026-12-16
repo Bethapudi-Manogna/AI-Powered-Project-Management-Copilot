@@ -179,7 +179,7 @@ async def upload_tasks_csv(
 
     if errors and (not skip_invalid or len(valid_tasks) == 0):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail={
                 "message": "CSV validation failed.",
                 "total_rows": total_rows,
@@ -268,7 +268,7 @@ async def update_task(
     )
     if merged_start and date.fromisoformat(merged_start) > date.fromisoformat(merged_deadline):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="deadline must be on or after start_date.",
         )
 
@@ -284,7 +284,7 @@ async def update_task(
     )
     if merged_code and merged_code in {d.upper() for d in merged_deps}:
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="A task cannot depend on itself.",
         )
 

@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.auth.dependencies import get_current_user
 from app.core.database import get_db
-from app.core.utils import get_owned_project, utc_now, utc_today
+from app.core.utils import compute_task_rollup, get_owned_project, utc_now, utc_today
 from app.projects.schemas import ProjectCreate, ProjectResponse, ProjectUpdate
 from app.rag.vector_store import VectorStoreManager, get_vector_store
 
@@ -15,34 +15,7 @@ router = APIRouter(prefix="/projects", tags=["projects"])
 
 
 def _compute_rollup(tasks: list[dict[str, Any]], today: date) -> dict[str, Any]:
-    total = len(tasks)
-    if total == 0:
-        return {
-            "task_count": 0,
-            "completed_tasks": 0,
-            "overdue_tasks": 0,
-            "avg_progress": 0.0,
-        }
-
-    completed = 0
-    overdue = 0
-    progress_sum = 0
-    for task in tasks:
-        task_status = task.get("status", "todo")
-        progress_sum += int(task.get("progress", 0))
-        if task_status == "completed":
-            completed += 1
-        else:
-            deadline_str = task.get("deadline")
-            if deadline_str and date.fromisoformat(deadline_str) < today:
-                overdue += 1
-
-    return {
-        "task_count": total,
-        "completed_tasks": completed,
-        "overdue_tasks": overdue,
-        "avg_progress": round(progress_sum / total, 1),
-    }
+    return compute_task_rollup(tasks, today)
 
 
 def _serialize_project(doc: dict[str, Any], rollup: dict[str, Any]) -> ProjectResponse:
@@ -150,7 +123,7 @@ async def update_project(
     )
     if merged_start and merged_end and date.fromisoformat(merged_start) > date.fromisoformat(merged_end):
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="target_end_date must be on or after start_date.",
         )
 

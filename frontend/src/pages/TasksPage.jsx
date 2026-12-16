@@ -52,6 +52,9 @@ export function TasksPage() {
   const [savingTask, setSavingTask] = useState(false);
   const [formError, setFormError] = useState("");
 
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingTask, setDeletingTask] = useState(false);
+
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [csvProjectId, setCsvProjectId] = useState("");
   const [csvFile, setCsvFile] = useState(null);
@@ -82,6 +85,13 @@ export function TasksPage() {
       setLoading(false);
     }
   }, [filterProject, filterStatus, filterPriority, overdueOnly, searchText]);
+
+  useEffect(() => {
+    const paramProj = searchParams.get("project_id");
+    const paramOverdue = searchParams.get("overdue");
+    if (paramProj !== null) setFilterProject(paramProj);
+    if (paramOverdue !== null) setOverdueOnly(paramOverdue === "true");
+  }, [searchParams]);
 
   useEffect(() => {
     loadData();
@@ -159,13 +169,18 @@ export function TasksPage() {
     }
   };
 
-  const handleDeleteTask = async (task) => {
+  const handleDeleteTask = async () => {
+    if (!deleteTarget) return;
+    setDeletingTask(true);
     try {
-      await tasksApi.remove(task.id);
+      await tasksApi.remove(deleteTarget.id);
       addToast("Task deleted.", "info");
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       addToast(err instanceof Error ? err.message : "Failed to delete task.", "error");
+    } finally {
+      setDeletingTask(false);
     }
   };
 
@@ -452,7 +467,7 @@ export function TasksPage() {
                         <button
                           type="button"
                           className="btn btn-danger btn-sm"
-                          onClick={() => handleDeleteTask(task)}
+                          onClick={() => setDeleteTarget(task)}
                           aria-label={`Delete ${task.title}`}
                         >
                           <Trash2 size={14} />
@@ -761,6 +776,37 @@ export function TasksPage() {
             </button>
           </div>
         </form>
+      </Modal>
+      {/* Delete Task Confirmation Modal */}
+      <Modal
+        open={Boolean(deleteTarget)}
+        title="Delete Task"
+        onClose={() => setDeleteTarget(null)}
+      >
+        <p style={{ marginTop: 0 }}>
+          Are you sure you want to delete task{" "}
+          <strong>
+            [{deleteTarget?.task_code}] {deleteTarget?.title}
+          </strong>
+          ? This action cannot be undone.
+        </p>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setDeleteTarget(null)}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={handleDeleteTask}
+            disabled={deletingTask}
+          >
+            {deletingTask ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
       </Modal>
     </div>
   );

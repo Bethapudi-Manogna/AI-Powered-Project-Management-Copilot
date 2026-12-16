@@ -20,7 +20,7 @@ class Settings(BaseSettings):
     )
 
     APP_NAME: str = "AI-Powered Project Management Copilot"
-    APP_VERSION: str = "0.2.0"
+    APP_VERSION: str = "0.7.0"
     ENVIRONMENT: str = "development"
     API_V1_PREFIX: str = "/api/v1"
 
@@ -52,6 +52,10 @@ class Settings(BaseSettings):
         """Return True if GEMINI_API_KEY is set to a non-placeholder value."""
         key = self.GEMINI_API_KEY.strip()
         return bool(key) and "your_" not in key.lower() and "replace" not in key.lower()
+
+    def is_jwt_secret_default(self) -> bool:
+        """Return True if JWT_SECRET_KEY is still using the insecure fallback value."""
+        return self.JWT_SECRET_KEY.strip() == "replace-with-a-64-char-random-secret"
 
 
 @lru_cache

@@ -367,6 +367,48 @@ export function ReportsPage() {
               </div>
             </div>
           )}
+
+          {(ragBench?.phase7?.gemini_qa || ragBench?.phase9_comparative?.table3_head_to_head) && (
+            <div className="card">
+              <div className="card-header">
+                <h4 className="card-title">
+                  Phase 7 &amp; Phase 9 Empirical RAG &amp; Baseline Benchmark Summary
+                </h4>
+                <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                  Saved experimental metrics from Phase 7 (live Gemini traps) &amp; Phase 9 (Alam et al. IEEE Access 2025)
+                </span>
+              </div>
+              <div className="kpi-grid" style={{ marginBottom: 0 }}>
+                {ragBench?.phase7?.gemini_qa && (
+                  <div className="kpi-card">
+                    <div className="kpi-top">Phase 7 Live Gemini Q&amp;A (n=28)</div>
+                    <div className="kpi-value" style={{ fontSize: "1.15rem" }}>
+                      {((ragBench.phase7.gemini_qa.answer_correctness_rate || 0) * 100).toFixed(1)}% Correct
+                    </div>
+                    <div className="kpi-sub">
+                      Citation Prec:{" "}
+                      {((ragBench.phase7.gemini_qa.citation_precision_retrieved || 0) * 100).toFixed(0)}% · Traps Refused:{" "}
+                      {((ragBench.phase7.gemini_qa.unanswerable_handled_rate || 0) * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                )}
+                {ragBench?.phase9_comparative?.table3_head_to_head && (
+                  <div className="kpi-card">
+                    <div className="kpi-top">Phase 9 Table 3 Head-to-Head (n=7)</div>
+                    <div className="kpi-value" style={{ fontSize: "1.15rem" }}>
+                      {((ragBench.phase9_comparative.table3_head_to_head.our_hybrid_rag_raw?.strict_fact_correct_rate || 0) * 100).toFixed(1)}% vs{" "}
+                      {((ragBench.phase9_comparative.table3_head_to_head.alam_table3?.strict_fact_correct_rate || 0) * 100).toFixed(1)}%
+                    </div>
+                    <div className="kpi-sub">
+                      Ours Latency:{" "}
+                      {ragBench.phase9_comparative.table3_head_to_head.our_hybrid_rag_raw?.latency_sec_mean}s vs Baseline{" "}
+                      {ragBench.phase9_comparative.table3_head_to_head.alam_table3?.reported_latency_sec_mean}s
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
         </>
       )}
     </div>

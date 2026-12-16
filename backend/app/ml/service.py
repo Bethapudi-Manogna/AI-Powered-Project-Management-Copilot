@@ -37,6 +37,34 @@ from app.xai.recommendations import (
 
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 ROOT_DIR = BACKEND_DIR.parent
+def summarize_project_risk(task_predictions: list[TaskRiskPrediction]) -> dict[str, Any]:
+    """Compute composite open-task project effort-overrun metrics cleanly across routers."""
+    open_preds = [p for p in task_predictions if p.status != "completed"]
+    overdue_count = sum(1 for p in open_preds if p.is_overdue)
+    high_count = sum(1 for p in open_preds if p.risk_level == "High")
+    crit_count = sum(1 for p in open_preds if p.risk_level == "Critical")
+    if open_preds:
+        probs = [p.effort_overrun_probability for p in open_preds]
+        mean_prob = round(float(np.mean(probs)), 4)
+        max_prob = round(float(np.max(probs)), 4)
+        proj_score = round(0.5 * mean_prob + 0.5 * max_prob, 4)
+    else:
+        mean_prob = 0.0
+        max_prob = 0.0
+        proj_score = 0.0
+    return {
+        "open_preds": open_preds,
+        "open_tasks": len(open_preds),
+        "overdue_tasks": overdue_count,
+        "high_risk_tasks": high_count,
+        "critical_risk_tasks": crit_count,
+        "mean_open_overrun_probability": mean_prob,
+        "max_open_overrun_probability": max_prob,
+        "project_risk_score": proj_score,
+        "project_risk_level": classify_risk_tier(proj_score),
+    }
+
+
 DEFAULT_BUNDLE_PATH = BACKEND_DIR / "ml_artifacts" / "effort_overrun_v2_bundle.joblib"
 DEFAULT_METRICS_PATH = ROOT_DIR / "research" / "evaluation" / "phase4_improved_metrics.json"
 
@@ -178,40 +206,25 @@ class EffortOverrunPredictor:
         ]
         predictions.sort(key=lambda item: item.effort_overrun_probability, reverse=True)
 
-        open_preds = [p for p in predictions if p.status != "completed"]
-        overdue_count = sum(1 for p in open_preds if p.is_overdue)
-        high_count = sum(1 for p in open_preds if p.risk_level == "High")
-        crit_count = sum(1 for p in open_preds if p.risk_level == "Critical")
-
-        if open_preds:
-            probs = [p.effort_overrun_probability for p in open_preds]
-            mean_prob = round(float(np.mean(probs)), 4)
-            max_prob = round(float(np.max(probs)), 4)
-            proj_score = round(0.5 * mean_prob + 0.5 * max_prob, 4)
-        else:
-            mean_prob = 0.0
-            max_prob = 0.0
-            proj_score = 0.0
-
-        proj_level = classify_risk_tier(proj_score)
+        summary = summarize_project_risk(predictions)
         proj_recs = generate_project_recommendations(
             task_predictions=predictions,
-            project_risk_level=proj_level,
-            overdue_tasks=overdue_count,
+            project_risk_level=summary["project_risk_level"],
+            overdue_tasks=summary["overdue_tasks"],
         )
 
         return ProjectRiskAssessment(
             project_id=pid,
             project_name=pname,
             total_tasks=len(predictions),
-            open_tasks=len(open_preds),
-            overdue_tasks=overdue_count,
-            high_risk_tasks=high_count,
-            critical_risk_tasks=crit_count,
-            mean_open_overrun_probability=mean_prob,
-            max_open_overrun_probability=max_prob,
-            project_risk_score=proj_score,
-            project_risk_level=proj_level,
+            open_tasks=summary["open_tasks"],
+            overdue_tasks=summary["overdue_tasks"],
+            high_risk_tasks=summary["high_risk_tasks"],
+            critical_risk_tasks=summary["critical_risk_tasks"],
+            mean_open_overrun_probability=summary["mean_open_overrun_probability"],
+            max_open_overrun_probability=summary["max_open_overrun_probability"],
+            project_risk_score=summary["project_risk_score"],
+            project_risk_level=summary["project_risk_level"],
             model_name=f"{self.model_name} (v2)",
             risk_thresholds=self.risk_thresholds,
             tasks=predictions,

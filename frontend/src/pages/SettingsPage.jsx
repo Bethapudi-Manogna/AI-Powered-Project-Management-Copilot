@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
+import { AlertCircle, RefreshCw, ShieldCheck, Sparkles } from "lucide-react";
 import { chatApi, healthApi } from "../api/client.js";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useToast } from "../context/ToastContext.jsx";
@@ -8,19 +8,25 @@ export function SettingsPage() {
   const { user } = useAuth();
   const { addToast } = useToast();
   const [health, setHealth] = useState(null);
+  const [healthError, setHealthError] = useState("");
   const [checking, setChecking] = useState(true);
   const [verifyingGemini, setVerifyingGemini] = useState(false);
   const [geminiVerifyResult, setGeminiVerifyResult] = useState(null);
 
   const checkHealth = useCallback(async () => {
     setChecking(true);
+    setHealthError("");
     try {
       const data = await healthApi.check();
       setHealth(data);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to fetch system health status.";
+      setHealthError(msg);
+      addToast(msg, "error");
     } finally {
       setChecking(false);
     }
-  }, []);
+  }, [addToast]);
 
   useEffect(() => {
     checkHealth();
@@ -81,6 +87,13 @@ export function SettingsPage() {
             </button>
           </div>
         </div>
+
+        {healthError && (
+          <div className="alert alert-error" role="alert">
+            <AlertCircle size={17} />
+            <span>{healthError}</span>
+          </div>
+        )}
 
         <div className="kpi-grid" style={{ marginBottom: geminiVerifyResult ? "1rem" : 0 }}>
           <div className="kpi-card">

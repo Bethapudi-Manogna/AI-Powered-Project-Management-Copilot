@@ -12,7 +12,7 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { documentsApi, projectsApi, ragApi } from "../api/client.js";
+import { chatApi, documentsApi, projectsApi, ragApi } from "../api/client.js";
 import { Modal } from "../components/Modal.jsx";
 import { useToast } from "../context/ToastContext.jsx";
 
@@ -21,6 +21,7 @@ export function DocumentsPage() {
   const [projects, setProjects] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [filterProject, setFilterProject] = useState("");
+  const [geminiModel, setGeminiModel] = useState("gemini-3.5-flash-lite");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -29,15 +30,22 @@ export function DocumentsPage() {
   const [pdfFile, setPdfFile] = useState(null);
   const [uploading, setUploading] = useState(false);
 
+  // Delete confirmation modal
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deletingDoc, setDeletingDoc] = useState(false);
+
   // Chunk preview modal
   const [detailDoc, setDetailDoc] = useState(null);
   const [loadingDetail, setLoadingDetail] = useState(false);
 
-  // Hybrid RAG Q&A state
+  // Hybrid RAG Q&A and raw search state
   const [question, setQuestion] = useState("");
   const [retrievalMode, setRetrievalMode] = useState("hybrid");
+  const [topK, setTopK] = useState(5);
   const [asking, setAsking] = useState(false);
+  const [searchingChunks, setSearchingChunks] = useState(false);
   const [qaResult, setQaResult] = useState(null);
+  const [searchResults, setSearchResults] = useState(null);
 
   // Project insights state
   const [insights, setInsights] = useState(null);
@@ -47,12 +55,16 @@ export function DocumentsPage() {
     setLoading(true);
     setError("");
     try {
-      const [projList, docList] = await Promise.all([
+      const [projList, docList, gemStat] = await Promise.all([
         projectsApi.list(),
         documentsApi.list(filterProject),
+        chatApi.geminiStatus().catch(() => null),
       ]);
       setProjects(projList);
       setDocuments(docList);
+      if (gemStat?.model) {
+        setGeminiModel(gemStat.model);
+      }
       if (projList.length > 0) {
         setUploadProject((prev) => prev || projList[0].id);
       }
@@ -105,13 +117,18 @@ export function DocumentsPage() {
     }
   };
 
-  const handleDelete = async (doc) => {
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    setDeletingDoc(true);
     try {
-      await documentsApi.remove(doc.id);
-      addToast(`Deleted "${doc.filename}".`, "info");
+      await documentsApi.remove(deleteTarget.id);
+      addToast(`Deleted "${deleteTarget.filename}".`, "info");
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       addToast(err instanceof Error ? err.message : "Delete failed.", "error");
+    } finally {
+      setDeletingDoc(false);
     }
   };
 
@@ -120,18 +137,38 @@ export function DocumentsPage() {
     if (!question.trim()) return;
     setAsking(true);
     setError("");
+    setSearchResults(null);
     try {
       const res = await ragApi.ask({
         question: question.trim(),
         project_id: filterProject || null,
         mode: retrievalMode,
-        top_k: 5,
+        top_k: Number(topK || 5),
       });
       setQaResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "RAG query failed.");
     } finally {
       setAsking(false);
+    }
+  };
+
+  const handleChunkSearch = async () => {
+    if (!question.trim()) return;
+    setSearchingChunks(true);
+    setError("");
+    try {
+      const res = await ragApi.search({
+        query: question.trim(),
+        project_id: filterProject || null,
+        mode: retrievalMode,
+        top_k: Number(topK || 5),
+      });
+      setSearchResults(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Chunk search failed.");
+    } finally {
+      setSearchingChunks(false);
     }
   };
 
@@ -149,6 +186,10 @@ export function DocumentsPage() {
       setLoadingInsights(false);
     }
   };
+
+  const insightsTargetProject = projects.find(
+    (p) => p.id === (filterProject || uploadProject || projects[0]?.id)
+  );
 
   return (
     <div style={{ display: "grid", gap: "1rem" }}>
@@ -254,7 +295,10 @@ export function DocumentsPage() {
             disabled={loadingInsights || projects.length === 0}
           >
             {loadingInsights ? <Loader2 size={14} className="spin" /> : <Lightbulb size={14} />}
-            <span>Generate Evidence-Based Project Insights</span>
+            <span>
+              Generate Insights
+              {insightsTargetProject ? ` (${insightsTargetProject.name})` : ""}
+            </span>
           </button>
         </div>
 
@@ -302,7 +346,8 @@ export function DocumentsPage() {
                         <button
                           type="button"
                           className="btn btn-danger btn-sm"
-                          onClick={() => handleDelete(doc)}
+                          onClick={() => setDeleteTarget(doc)}
+                          aria-label={`Delete ${doc.filename}`}
                         >
                           <Trash2 size={14} />
                         </button>
@@ -382,11 +427,69 @@ export function DocumentsPage() {
             <option value="bm25">BM25 Keyword Only</option>
             <option value="semantic">ChromaDB Semantic Only</option>
           </select>
-          <button type="submit" className="btn btn-primary" disabled={asking}>
-            {asking ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
-            <span>{asking ? "Searching..." : "Ask Documents"}</span>
+          <select
+            className="select"
+            style={{ width: "105px" }}
+            value={topK}
+            onChange={(e) => setTopK(Number(e.target.value))}
+            aria-label="Top K chunks"
+          >
+            <option value={3}>Top 3</option>
+            <option value={5}>Top 5</option>
+            <option value={8}>Top 8</option>
+          </select>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={handleChunkSearch}
+            disabled={searchingChunks || asking || !question.trim()}
+          >
+            {searchingChunks ? <Loader2 size={15} className="spin" /> : <Search size={15} />}
+            <span>Search Chunks</span>
+          </button>
+          <button type="submit" className="btn btn-primary" disabled={asking || searchingChunks}>
+            {asking ? <Loader2 size={15} className="spin" /> : <BookOpen size={15} />}
+            <span>{asking ? "Answering..." : "Ask Documents"}</span>
           </button>
         </form>
+
+        {searchResults && (
+          <div style={{ display: "grid", gap: "0.55rem", marginBottom: "1rem" }}>
+            <h5 style={{ margin: 0, fontSize: "0.86rem" }}>
+              Raw Chunk Search Results ({searchResults.results.length} ·{" "}
+              {searchResults.mode.toUpperCase()})
+            </h5>
+            {searchResults.results.length === 0 ? (
+              <p style={{ margin: 0, color: "#64748b", fontSize: "0.85rem" }}>
+                No matching chunks found in the selected scope.
+              </p>
+            ) : (
+              searchResults.results.map((ch) => (
+                <div
+                  key={`raw-${ch.chunk_id}`}
+                  style={{
+                    border: "1px solid #e2e8f0",
+                    borderRadius: "8px",
+                    padding: "0.65rem 0.85rem",
+                    fontSize: "0.84rem",
+                  }}
+                >
+                  <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.25rem", flexWrap: "wrap" }}>
+                    <span className="badge badge-blue">
+                      [{ch.filename}, p.{ch.page_number}]
+                    </span>
+                    <span style={{ color: "#64748b", fontSize: "0.76rem" }}>
+                      RRF: {ch.rrf_score}
+                      {ch.bm25_rank ? ` · BM25 #${ch.bm25_rank} (${ch.bm25_score})` : ""}
+                      {ch.semantic_rank ? ` · Semantic #${ch.semantic_rank} (${ch.semantic_score})` : ""}
+                    </span>
+                  </div>
+                  <div style={{ color: "#334155" }}>{ch.text}</div>
+                </div>
+              ))
+            )}
+          </div>
+        )}
 
         {qaResult && (
           <div style={{ display: "grid", gap: "0.9rem" }}>
@@ -394,7 +497,10 @@ export function DocumentsPage() {
               <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
                 <strong style={{ fontSize: "0.9rem" }}>Answer</strong>
                 <span className="badge badge-blue">
-                  {qaResult.answer_mode === "gemini" ? "Gemini 2.5 Flash" : "Extractive Evidence"} · {qaResult.retrieval_mode.toUpperCase()}
+                  {qaResult.answer_mode === "gemini"
+                    ? `Gemini (${geminiModel})`
+                    : "Extractive Evidence"}{" "}
+                  · {qaResult.retrieval_mode.toUpperCase()}
                 </span>
               </div>
               <div style={{ whiteSpace: "pre-line", fontSize: "0.9rem", color: "#0f172a" }}>
@@ -467,6 +573,33 @@ export function DocumentsPage() {
             ))}
           </div>
         )}
+      </Modal>
+      <Modal
+        open={Boolean(deleteTarget)}
+        title="Delete Document"
+        onClose={() => setDeleteTarget(null)}
+      >
+        <p style={{ marginTop: 0 }}>
+          Are you sure you want to delete <strong>{deleteTarget?.filename}</strong>? This will
+          remove its MongoDB chunks and ChromaDB vector embeddings permanently.
+        </p>
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            onClick={() => setDeleteTarget(null)}
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger"
+            onClick={handleDelete}
+            disabled={deletingDoc}
+          >
+            {deletingDoc ? "Deleting..." : "Confirm Delete"}
+          </button>
+        </div>
       </Modal>
     </div>
   );

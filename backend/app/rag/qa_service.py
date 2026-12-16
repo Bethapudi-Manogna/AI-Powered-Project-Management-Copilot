@@ -81,6 +81,7 @@ def generate_grounded_answer(
     ml_context: str = "",
     shap_context: str = "",
     recommendations_context: str = "",
+    conversation_context: str = "",
 ) -> tuple[str, str, list[CitationItem]]:
     """Generate a citation-grounded answer using Gemini or honest extractive fallback."""
     citations = chunks_to_citations(chunks)
@@ -98,6 +99,7 @@ Rules:
 {f"ML RISK CONTEXT:\n{ml_context}\n" if ml_context else ""}
 {f"SHAP EXPLANATIONS:\n{shap_context}\n" if shap_context else ""}
 {f"CORRECTIVE RECOMMENDATIONS:\n{recommendations_context}\n" if recommendations_context else ""}
+{f"RECENT CONVERSATION HISTORY:\n{conversation_context}\n" if conversation_context else ""}
 RETRIEVED DOCUMENT EVIDENCE:
 {evidence_block}
 

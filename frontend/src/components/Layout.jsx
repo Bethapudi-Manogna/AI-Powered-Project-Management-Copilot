@@ -70,7 +70,7 @@ export function Layout() {
               </button>
             )}
           </div>
-          <div className="sidebar-brand-sub">AI Project Management · Phase 6</div>
+          <div className="sidebar-brand-sub">AI Project Management Copilot</div>
         </div>
 
         <nav className="sidebar-nav" aria-label="Sidebar navigation">
@@ -92,7 +92,7 @@ export function Layout() {
 
         <div className="sidebar-footer">
           <div>Database: MongoDB Atlas</div>
-          <div style={{ marginTop: "0.2rem", color: "#64748b" }}>pm_copilot · v0.6.0</div>
+          <div style={{ marginTop: "0.2rem", color: "#64748b" }}>pm_copilot · v0.7.0</div>
         </div>
       </aside>
 

@@ -3,7 +3,9 @@
 import csv
 from datetime import date, timedelta
 import io
+import json
 import math
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends, Query
@@ -24,11 +26,53 @@ from app.analytics.schemas import (
 )
 from app.auth.dependencies import get_current_user
 from app.core.database import get_db
-from app.core.utils import get_owned_project, utc_today
-from app.ml.service import EffortOverrunPredictor, get_predictor
+from app.core.utils import compute_task_rollup, get_owned_project, utc_today
+from app.ml.service import EffortOverrunPredictor, get_predictor, summarize_project_risk
 from app.xai.recommendations import generate_project_recommendations
 
 router = APIRouter(tags=["analytics-reports"])
+ROOT_DIR = Path(__file__).resolve().parents[3]
+
+
+def _load_model_limitations(predictor: EffortOverrunPredictor) -> dict[str, Any]:
+    """Build dynamic ML model limitations payload from saved evaluation artifacts."""
+    sel_name = predictor.model_name
+    sel_metrics = (predictor.bundle.get("all_model_metrics") or {}).get(sel_name, {}).get("test", {})
+    roc_auc = round(float(sel_metrics.get("roc_auc", 0.6138)), 4)
+    pr_auc = round(float(sel_metrics.get("pr_auc", 0.4220)), 4)
+    fpr = round(float(sel_metrics.get("false_positive_rate", 0.7072)), 4)
+
+    ext_path = ROOT_DIR / "research" / "evaluation" / "phase7_external_ml_metrics.json"
+    ext_note = ""
+    ext_roc = None
+    ext_ece = None
+    if ext_path.exists():
+        try:
+            ext_data = json.loads(ext_path.read_text(encoding="utf-8"))
+            lr_ext = (ext_data.get("models") or {}).get(sel_name, {})
+            if lr_ext:
+                ext_roc = lr_ext.get("roc_auc")
+                ext_ece = lr_ext.get("ece")
+                ext_note = (
+                    f" External unseen Apache Jira validation (n=560): "
+                    f"ROC-AUC={ext_roc}, ECE={ext_ece}."
+                )
+        except Exception:
+            ext_note = ""
+
+    return {
+        "prediction_target": "Effort Overrun (Time Spent > Original Estimate), distinct from calendar deadline delay.",
+        "model_name": f"{sel_name} (v2)",
+        "holdout_test_roc_auc": roc_auc,
+        "holdout_test_pr_auc": pr_auc,
+        "holdout_test_fpr": fpr,
+        "external_test_roc_auc": ext_roc,
+        "external_test_ece": ext_ece,
+        "disclaimer": (
+            "Predicted effort-overrun probabilities are advisory risk indicators derived from "
+            "historical JOSSE Jira data and are not guaranteed outcomes." + ext_note
+        ),
+    }
 
 STATUS_ORDER = ["todo", "in_progress", "blocked", "completed"]
 PRIORITY_ORDER = ["low", "medium", "high", "critical"]
@@ -149,25 +193,17 @@ async def get_dashboard_summary(
     for proj in projects_for_scope:
         pid = str(proj["_id"])
         p_tasks = tasks_by_project.get(pid, [])
-        p_total = len(p_tasks)
-        p_completed = sum(1 for t in p_tasks if t.get("status") == "completed")
-        p_overdue = sum(
-            1
-            for t in p_tasks
-            if t.get("status") != "completed" and date.fromisoformat(t["deadline"]) < today
-        )
-        p_avg = round(sum(int(t.get("progress", 0)) for t in p_tasks) / p_total, 1) if p_total else 0.0
-        p_hours = round(sum(float(t.get("planned_hours", 0.0) or 0.0) for t in p_tasks), 1)
+        p_roll = compute_task_rollup(p_tasks, today)
         project_progress.append(
             ProjectProgressItem(
                 project_id=pid,
                 name=proj["name"],
                 status=proj.get("status", "active"),
-                total_tasks=p_total,
-                completed_tasks=p_completed,
-                overdue_tasks=p_overdue,
-                avg_progress=p_avg,
-                planned_hours=p_hours,
+                total_tasks=p_roll["task_count"],
+                completed_tasks=p_roll["completed_tasks"],
+                overdue_tasks=p_roll["overdue_tasks"],
+                avg_progress=p_roll["avg_progress"],
+                planned_hours=p_roll["planned_hours"],
             )
         )
 
@@ -336,21 +372,17 @@ def _build_overview_and_predictions(
     for p in projects_scope:
         pid = str(p["_id"])
         pt = tasks_by_proj.get(pid, [])
-        tot = len(pt)
+        p_roll = compute_task_rollup(pt, today)
         proj_prog.append(
             ProjectProgressItem(
                 project_id=pid,
                 name=p["name"],
                 status=p.get("status", "active"),
-                total_tasks=tot,
-                completed_tasks=sum(1 for x in pt if x.get("status") == "completed"),
-                overdue_tasks=sum(
-                    1
-                    for x in pt
-                    if x.get("status") != "completed" and date.fromisoformat(x["deadline"]) < today
-                ),
-                avg_progress=round(sum(int(x.get("progress", 0)) for x in pt) / tot, 1) if tot else 0.0,
-                planned_hours=round(sum(float(x.get("planned_hours", 0.0) or 0.0) for x in pt), 1),
+                total_tasks=p_roll["task_count"],
+                completed_tasks=p_roll["completed_tasks"],
+                overdue_tasks=p_roll["overdue_tasks"],
+                avg_progress=p_roll["avg_progress"],
+                planned_hours=p_roll["planned_hours"],
             )
         )
 
@@ -386,18 +418,7 @@ def _build_overview_and_predictions(
         workload_by_assignee=workload_list,
         project_progress=proj_prog,
         gantt_timeline=gantt_items,
-        model_limitations={
-            "prediction_target": "Effort Overrun (Time Spent > Original Estimate), distinct from calendar deadline delay.",
-            "model_name": f"{predictor.model_name} (v2)",
-            "holdout_test_roc_auc": 0.6138,
-            "holdout_test_pr_auc": 0.4220,
-            "holdout_test_fpr": 0.7072,
-            "disclaimer": (
-                "Predicted effort-overrun probabilities are advisory risk indicators derived from "
-                "historical JOSSE Jira data and are not guaranteed outcomes. The previous Phase 4 "
-                "chronological test set has been inspected; an independent Phase 7 evaluation is planned."
-            ),
-        },
+        model_limitations=_load_model_limitations(predictor),
     )
     return overview, all_preds, pdf_task_rows
 
@@ -492,16 +513,12 @@ async def export_project_report_pdf(
         predictor=predictor,
     )
 
-    open_probs = [p.effort_overrun_probability for p in all_preds if p.status != "completed"]
-    proj_score = (0.5 * (sum(open_probs) / len(open_probs)) + 0.5 * max(open_probs)) if open_probs else 0.0
-    proj_level = (
-        "Critical" if proj_score >= 0.75 else "High" if proj_score >= 0.55 else "Medium" if proj_score >= 0.30 else "Low"
-    )
+    risk_summary = summarize_project_risk(all_preds)
     recs = [
         r.model_dump()
         for r in generate_project_recommendations(
             task_predictions=all_preds,
-            project_risk_level=proj_level,
+            project_risk_level=risk_summary["project_risk_level"],
             overdue_tasks=overview.kpis.overdue_tasks,
         )
     ]

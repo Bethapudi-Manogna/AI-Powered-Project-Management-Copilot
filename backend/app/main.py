@@ -1,6 +1,7 @@
 """FastAPI application factory and lifecycle hooks."""
 
 from contextlib import asynccontextmanager
+import logging
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -24,6 +25,13 @@ async def lifespan(app: FastAPI):
     """Initialize logging and database connections on startup and clean up on exit."""
     settings = get_settings()
     configure_logging()
+    if settings.is_jwt_secret_default():
+        if settings.ENVIRONMENT.lower() == "production":
+            raise RuntimeError("Default JWT_SECRET_KEY is not allowed in production environment.")
+        if settings.ENVIRONMENT.lower() != "test":
+            logging.getLogger(__name__).warning(
+                "Using default JWT_SECRET_KEY; configure a strong secret in .env."
+            )
     await db_manager.connect(settings)
     yield
     await db_manager.disconnect()
@@ -34,7 +42,7 @@ def create_app() -> FastAPI:
     settings = get_settings()
     app = FastAPI(
         title=settings.APP_NAME,
-        version="0.6.0",
+        version=settings.APP_VERSION,
         lifespan=lifespan,
     )
 

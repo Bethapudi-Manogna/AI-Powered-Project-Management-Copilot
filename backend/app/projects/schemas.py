@@ -62,6 +62,17 @@ class ProjectUpdate(BaseModel):
             raise ValueError("Project name must be at least 2 characters.")
         return cleaned
 
+    @field_validator("description")
+    @classmethod
+    def clean_description(cls, value: str | None) -> str | None:
+        return value.strip() if value is not None else None
+
+    @model_validator(mode="after")
+    def validate_dates(self) -> "ProjectUpdate":
+        if self.start_date and self.target_end_date and self.start_date > self.target_end_date:
+            raise ValueError("target_end_date must be on or after start_date.")
+        return self
+
 
 class ProjectResponse(BaseModel):
     """Serialized project returned to the client with live task rollup metrics."""

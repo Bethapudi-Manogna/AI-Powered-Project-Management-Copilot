@@ -120,6 +120,9 @@ export function GanttChart({ tasks }) {
                   <div style={{ fontSize: "0.74rem", color: "#64748b" }}>
                     {task.assignee} · {task.duration_days}d · Risk: {task.risk_level} (
                     {(task.effort_overrun_probability * 100).toFixed(0)}%)
+                    {task.dependencies && task.dependencies.length > 0
+                      ? ` · Deps: ${task.dependencies.join(", ")}`
+                      : ""}
                   </div>
                 </div>
 

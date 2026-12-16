@@ -366,8 +366,8 @@ export function ProjectsPage() {
       >
         <p style={{ marginTop: 0 }}>
           Are you sure you want to delete <strong>{deleteTarget?.name}</strong>? This will
-          permanently remove all <strong>{deleteTarget?.task_count || 0}</strong> task(s) inside
-          this project.
+          permanently remove all <strong>{deleteTarget?.task_count || 0}</strong> task(s),
+          uploaded PDF documents, text chunks, and vector embeddings inside this project.
         </p>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.6rem" }}>
           <button

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import "@testing-library/jest-dom/vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
@@ -343,5 +343,189 @@ describe("Phase 3 Frontend Shell", () => {
 
     expect(await screen.findByText(/ML Effort Overrun Risk & SHAP Explainability/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Research Benchmark/i })).toBeInTheDocument();
+  });
+});
+
+describe("Stage 1 UI Corrections & Core Pages", () => {
+  it("renders SettingsPage error banner cleanly when /health fails", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/health")) {
+        return new Response(JSON.stringify({ detail: "Service health probe failed" }), {
+          status: 503,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/settings"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    const alerts = await screen.findAllByText(/Service health probe failed/i);
+    expect(alerts.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByRole("alert")).toHaveTextContent(/Service health probe failed/i);
+  });
+
+  it("displays dynamic Gemini model badge and chunk search on DocumentsPage", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/projects")) {
+        return new Response(JSON.stringify([{ id: "p1", name: "Core Project", status: "active" }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (target.includes("/documents")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "d1",
+              filename: "spec.pdf",
+              project_name: "Core Project",
+              page_count: 3,
+              chunk_count: 6,
+              file_size_bytes: 2048,
+            },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/chat/gemini-status")) {
+        return new Response(
+          JSON.stringify({ configured: true, model: "gemini-3.5-flash-lite", fallback_mode: "extractive_evidence" }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/rag/ask")) {
+        return new Response(
+          JSON.stringify({
+            question: "What is the scope?",
+            answer: "Verified scope [spec.pdf, p.1].",
+            answer_mode: "gemini",
+            gemini_configured: true,
+            retrieval_mode: "hybrid",
+            citations: [],
+            retrieved_chunks: [],
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/documents"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    const input = await screen.findByPlaceholderText(/Ask about deliverables/i);
+    fireEvent.change(input, { target: { value: "What is the scope?" } });
+    fireEvent.click(screen.getByRole("button", { name: /Ask Documents/i }));
+
+    expect(await screen.findByText(/Gemini \(gemini-3\.5-flash-lite\) · HYBRID/i)).toBeInTheDocument();
+    expect(screen.queryByText(/Gemini 2\.5 Flash/i)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Search Chunks/i })).toBeInTheDocument();
+  });
+
+  it("requires delete confirmation before removing a task on TasksPage", async () => {
+    localStorage.setItem("pm_copilot_token", "fake-jwt-token");
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+      const target = String(url);
+      if (target.endsWith("/auth/me")) {
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: "Manogna Researcher",
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/projects")) {
+        return new Response(JSON.stringify([{ id: "p1", name: "Alpha", status: "active" }]), {
+          status: 200,
+          headers: { "content-type": "application/json" },
+        });
+      }
+      if (target.includes("/tasks")) {
+        return new Response(
+          JSON.stringify([
+            {
+              id: "t1",
+              project_id: "p1",
+              project_name: "Alpha",
+              task_code: "A-1",
+              title: "Confirm Delete Modal Task",
+              status: "todo",
+              priority: "high",
+              assignee: "Alice",
+              deadline: "2026-12-20",
+              planned_hours: 8,
+              progress: 0,
+              dependencies: [],
+              is_overdue: false,
+              days_remaining: 4,
+            },
+          ]),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200, headers: { "content-type": "application/json" } });
+    });
+
+    render(
+      <MemoryRouter initialEntries={["/tasks"]}>
+        <ToastProvider>
+          <AuthProvider>
+            <App />
+          </AuthProvider>
+        </ToastProvider>
+      </MemoryRouter>
+    );
+
+    const delBtn = await screen.findByRole("button", { name: /Delete Confirm Delete Modal Task/i });
+    fireEvent.click(delBtn);
+    expect(await screen.findByRole("dialog", { name: /Delete Task/i })).toBeInTheDocument();
   });
 });

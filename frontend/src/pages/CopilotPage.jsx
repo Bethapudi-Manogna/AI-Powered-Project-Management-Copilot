@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Bot, Info, Lightbulb, Loader2, Send, Sparkles } from "lucide-react";
+import { Bot, Info, Lightbulb, Loader2, RotateCcw, Send, Sparkles, Trash2 } from "lucide-react";
 import { chatApi, projectsApi } from "../api/client.js";
 import { useToast } from "../context/ToastContext.jsx";
+
+function createSessionId() {
+  return Math.random().toString(36).slice(2, 14);
+}
 
 const QUICK_PROMPTS = [
   "Summarize current project progress, overdue tasks, and ML SHAP risk drivers.",
@@ -14,11 +18,13 @@ export function CopilotPage() {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
   const [retrievalMode, setRetrievalMode] = useState("hybrid");
+  const [sessionId, setSessionId] = useState(() => createSessionId());
   const [geminiStatus, setGeminiStatus] = useState(null);
   const [history, setHistory] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
+  const [clearing, setClearing] = useState(false);
   const [latestSnapshot, setLatestSnapshot] = useState(null);
 
   const loadInitial = useCallback(async () => {
@@ -53,6 +59,7 @@ export function CopilotPage() {
         project_id: projectId || null,
         retrieval_mode: retrievalMode,
         top_k: 5,
+        session_id: sessionId,
       });
       setMessage("");
       setLatestSnapshot({
@@ -80,6 +87,21 @@ export function CopilotPage() {
       addToast(err instanceof Error ? err.message : "Copilot query failed.", "error");
     } finally {
       setSending(false);
+    }
+  };
+
+  const handleClearHistory = async () => {
+    setClearing(true);
+    try {
+      await chatApi.clearHistory(projectId);
+      setHistory([]);
+      setLatestSnapshot(null);
+      setSessionId(createSessionId());
+      addToast("Conversation history cleared.", "info");
+    } catch (err) {
+      addToast(err instanceof Error ? err.message : "Failed to clear chat history.", "error");
+    } finally {
+      setClearing(false);
     }
   };
 
@@ -131,6 +153,30 @@ export function CopilotPage() {
             <option value="semantic">Semantic Only</option>
             <option value="bm25">BM25 Only</option>
           </select>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => {
+              setSessionId(createSessionId());
+              setLatestSnapshot(null);
+              addToast("Started a fresh Copilot session context.", "info");
+            }}
+            disabled={sending}
+          >
+            <RotateCcw size={14} />
+            <span>New Session</span>
+          </button>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={handleClearHistory}
+            disabled={clearing || sending || history.length === 0}
+          >
+            <Trash2 size={14} />
+            <span>{clearing ? "Clearing..." : "Clear"}</span>
+          </button>
         </div>
       </div>
 
@@ -257,7 +303,7 @@ export function CopilotPage() {
                         <Lightbulb size={13} />
                         Corrective Recommendations
                       </div>
-                      {turn.recommendations.slice(0, 2).map((rec, idx) => (
+                      {turn.recommendations.map((rec, idx) => (
                         <div key={`${rec.title}-${idx}`} style={{ fontSize: "0.8rem", color: "#334155" }}>
                           • <strong>{rec.title}:</strong> {rec.action}
                         </div>

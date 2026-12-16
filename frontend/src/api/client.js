@@ -157,6 +157,11 @@ export const chatApi = {
     apiRequest(
       `/chat/history${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`
     ),
+  clearHistory: (projectId = "") =>
+    apiRequest(
+      `/chat/history${projectId ? `?project_id=${encodeURIComponent(projectId)}` : ""}`,
+      { method: "DELETE" }
+    ),
   geminiStatus: () => apiRequest("/chat/gemini-status"),
   verifyGemini: () => apiRequest("/chat/verify-gemini", { method: "POST" }),
 };

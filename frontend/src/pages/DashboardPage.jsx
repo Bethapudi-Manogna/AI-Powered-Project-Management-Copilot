@@ -155,7 +155,8 @@ export function DashboardPage() {
               </div>
               <div className="kpi-value">{kpis.avg_progress}%</div>
               <div className="kpi-sub">
-                {kpis.in_progress_tasks} in progress · {kpis.blocked_tasks} blocked
+                {kpis.in_progress_tasks} in progress · {kpis.blocked_tasks} blocked ·{" "}
+                {kpis.total_planned_hours ?? 0}h planned
               </div>
             </div>
 

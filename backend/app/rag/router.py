@@ -31,10 +31,12 @@ ROOT_DIR = Path(__file__).resolve().parents[3]
 async def get_rag_benchmark(
     current_user: dict[str, Any] = Depends(get_current_user),
 ) -> dict[str, Any]:
-    """Return saved Phase 5 RAG retrieval ablation metrics across BM25, Semantic, and Hybrid RRF."""
+    """Return saved Phase 5, Phase 7, and Phase 9 RAG evaluation metrics."""
     _ = current_user
     expanded_path = ROOT_DIR / "research" / "evaluation" / "phase5_rag_expanded_metrics.json"
     baseline_path = ROOT_DIR / "research" / "evaluation" / "phase5_rag_metrics.json"
+    phase7_path = ROOT_DIR / "research" / "evaluation" / "phase7_rag_metrics.json"
+    phase9_path = ROOT_DIR / "research" / "evaluation" / "phase9_comparative_eval.json"
     payload: dict[str, Any] = {}
     if expanded_path.exists():
         data = json.loads(expanded_path.read_text(encoding="utf-8"))
@@ -47,6 +49,18 @@ async def get_rag_benchmark(
         payload["initial"] = {
             "corpus_stats": data.get("corpus_stats", {}),
             "modes": {m: data["modes"][m]["summary"] for m in data.get("modes", {})},
+        }
+    if phase7_path.exists():
+        data = json.loads(phase7_path.read_text(encoding="utf-8"))
+        payload["phase7"] = {
+            "modes": {m: data["modes"][m].get("summary", {}) for m in data.get("modes", {})},
+            "gemini_qa": (data.get("gemini_evaluation") or {}).get("live_summary", {}),
+        }
+    if phase9_path.exists():
+        data = json.loads(phase9_path.read_text(encoding="utf-8"))
+        payload["phase9_comparative"] = {
+            "table3_head_to_head": data.get("table3_head_to_head", {}),
+            "full_28_summary": data.get("full_28_summary", {}),
         }
     return payload
 
