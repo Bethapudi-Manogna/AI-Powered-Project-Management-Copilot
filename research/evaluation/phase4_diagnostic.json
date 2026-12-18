@@ -1,0 +1,148 @@
+{
+  "ecosystem_by_split": {
+    "train": {
+      "rows": 2833,
+      "ecosystem_counts": {
+        "JBoss": 1197,
+        "Spring": 894,
+        "Apache_ASF": 742
+      },
+      "ecosystem_share": {
+        "JBoss": 0.4225,
+        "Spring": 0.3156,
+        "Apache_ASF": 0.2619
+      }
+    },
+    "validation": {
+      "rows": 607,
+      "ecosystem_counts": {
+        "JBoss": 429,
+        "Spring": 96,
+        "Apache_ASF": 82
+      },
+      "ecosystem_share": {
+        "JBoss": 0.7068,
+        "Spring": 0.1582,
+        "Apache_ASF": 0.1351
+      }
+    },
+    "test_metadata_only": {
+      "rows": 608,
+      "ecosystem_counts": {
+        "JBoss": 497,
+        "Apache_ASF": 95,
+        "Spring": 16
+      },
+      "ecosystem_share": {
+        "JBoss": 0.8174,
+        "Apache_ASF": 0.1562,
+        "Spring": 0.0263
+      }
+    }
+  },
+  "feature_shift_train_vs_val": {
+    "planned_hours": {
+      "train_mean": 11.0245,
+      "val_mean": 18.2784,
+      "std_mean_diff": 0.3018,
+      "train_corr_target": -0.0317
+    },
+    "log_planned_hours": {
+      "train_mean": 1.761,
+      "val_mean": 1.9111,
+      "std_mean_diff": 0.1387,
+      "train_corr_target": 0.0131
+    },
+    "priority_level": {
+      "train_mean": 1.8708,
+      "val_mean": 1.8287,
+      "std_mean_diff": -0.0747,
+      "train_corr_target": 0.0252
+    },
+    "dependency_count": {
+      "train_mean": 0.0625,
+      "val_mean": 0.0988,
+      "std_mean_diff": 0.0675,
+      "train_corr_target": 0.0014
+    },
+    "title_char_len": {
+      "train_mean": 52.245,
+      "val_mean": 56.6474,
+      "std_mean_diff": 0.1902,
+      "train_corr_target": -0.006
+    },
+    "title_word_count": {
+      "train_mean": 7.221,
+      "val_mean": 7.8731,
+      "std_mean_diff": 0.1845,
+      "train_corr_target": 0.0077
+    },
+    "description_char_len": {
+      "train_mean": 586.4921,
+      "val_mean": 1155.8171,
+      "std_mean_diff": 0.1719,
+      "train_corr_target": 0.0006
+    },
+    "description_word_count": {
+      "train_mean": 56.6248,
+      "val_mean": 71.5371,
+      "std_mean_diff": 0.0653,
+      "train_corr_target": 0.0273
+    },
+    "has_description": {
+      "train_mean": 0.8119,
+      "val_mean": 0.8353,
+      "std_mean_diff": 0.0599,
+      "train_corr_target": 0.0038
+    },
+    "has_assignee": {
+      "train_mean": 0.9767,
+      "val_mean": 0.9868,
+      "std_mean_diff": 0.0671,
+      "train_corr_target": -0.0093
+    },
+    "created_dayofweek": {
+      "train_mean": 2.2986,
+      "val_mean": 2.3097,
+      "std_mean_diff": 0.0063,
+      "train_corr_target": -0.0426
+    },
+    "created_month": {
+      "train_mean": 6.3456,
+      "val_mean": 6.5766,
+      "std_mean_diff": 0.0659,
+      "train_corr_target": -0.0344
+    }
+  },
+  "target_rate_by_ecosystem_in_train_val": {
+    "Apache_ASF": {
+      "rows": 824,
+      "overrun_rate": 0.2354,
+      "median_planned_hours": 2.0
+    },
+    "JBoss": {
+      "rows": 1626,
+      "overrun_rate": 0.2583,
+      "median_planned_hours": 8.0
+    },
+    "Spring": {
+      "rows": 990,
+      "overrun_rate": 0.1859,
+      "median_planned_hours": 2.0
+    }
+  },
+  "planned_hours_quantiles": {
+    "train": {
+      "q25": 2.0,
+      "q50": 4.0,
+      "q75": 8.0,
+      "q95": 40.0
+    },
+    "validation": {
+      "q25": 2.0,
+      "q50": 4.0,
+      "q75": 16.0,
+      "q95": 40.0
+    }
+  }
+}

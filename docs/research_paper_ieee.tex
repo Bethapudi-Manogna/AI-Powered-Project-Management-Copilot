@@ -1,0 +1,246 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{url}
+\usepackage{hyperref}
+
+\begin{document}
+
+\title{Explainable Effort-Overrun Risk Prediction and Citation-Grounded Hybrid RAG for Software Project Management Copilots}
+
+\author{
+\IEEEauthorblockN{Bethapudi Manogna}
+\IEEEauthorblockA{Department of Computer Science and Engineering\\
+Project-Management-Copilot Research Artifact\\
+Repository Snapshot: Commit \texttt{1e905a5}}
+}
+
+\maketitle
+
+\begin{abstract}
+Software project management relies heavily on timely risk identification, accurate effort scoping, and rapid synthesis of distributed governance documents such as Statements of Work (SOWs), architectural specifications, and operational charters. Prior effort-estimation studies typically produce uncalibrated scalar point predictions from black-box models and omit direct operational integration with game-theoretic explainability and project document retrieval. This paper presents an AI-Powered Project Management Copilot unifying three audited subsystems inside a multi-tenant FastAPI and React platform: (1) a zero-leakage causal effort-overrun prediction pipeline (22 prediction-time metadata, NLP complexity, and min-heap causal historical workload features) trained and chronologically evaluated on 4,048 deduplicated issues from the JOSSE Jira dataset (2004--2019), explicitly separated from sparse calendar deadline slippage (\texttt{Due Date} absent in 93.3\% of raw JOSSE rows and 96.8\% of unseen external issues); (2) SHAP game-theoretic local and global explanations mapped to actionable risk-mitigation playbooks; and (3) a project-isolated Hybrid Retrieval-Augmented Generation (RAG) pipeline fusing \texttt{BM25Okapi} lexical search and \texttt{ChromaDB} semantic embeddings via Reciprocal Rank Fusion (RRF, $k=60$) with live Gemini 3.5 Flash-Lite grounded synthesis. Without hyperparameter retuning, frozen evaluation on an unseen external cohort of 560 post-2020 Apache ASF Jira issues spanning 73 projects demonstrates strong gains from causal history features (\texttt{LogisticRegression v2}: ROC-AUC 0.6238, ECE 0.0073; frozen \texttt{XGBoost v2}: ROC-AUC 0.7550, F1 0.5207). A live Jira changelog audit across all 560 external issues quantifies post-creation field mutability (81.96\%, including 22.14\% mutable \texttt{Original Estimate}) and right-censoring (15.54\% unresolved); restricting to resolved, unmodified-estimate issues ($n=366$) lifts frozen \texttt{XGBoost v2} to 0.7885 ROC-AUC (0.4650 PR-AUC). Across independent author-curated RAG benchmarks (24 answerable queries, 4 unanswerable traps), Hybrid RRF attains 0.9722 MRR (1.0000 Recall@3) while live Gemini synthesis achieves 1.0000 answer correctness, 1.0000 retrieved citation precision, 1.0000 unanswerable trap refusal, and 0.0000 hallucinations at 5.93~s mean latency.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Software Effort Estimation, Effort Overrun Prediction, Explainable AI (XAI), SHAP, Hybrid Retrieval-Augmented Generation, Reciprocal Rank Fusion, Jira Issue Tracking, Zero-Leakage Validation.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Software engineering teams coordinate deliverables inside issue-tracking platforms such as Jira while storing architectural specifications, compliance rules, and service-level thresholds across unstructured PDF documents. Bridging quantitative task metadata with qualitative project governance remains difficult: numerical task boards lack causal effort-risk attribution, whereas static document repositories are disconnected from active sprint risks.
+
+Empirical inspection reveals a foundational construct hazard in Jira predictive modeling: \emph{calendar deadline slippage} is frequently conflated with \emph{effort overrun}. Across 8,627 raw Jira issues in the JOSSE dataset \cite{alhamed2022josse,alhamed2022icsme}, \texttt{Due Date} is missing in 8,045 rows (93.25\%); similarly, an independent post-2020 cohort of 560 public Apache ASF Jira issues exhibits 96.79\% missing \texttt{Due Date}s (542/560). Modeling missing due dates invites heavy selection bias, whereas jointly populated \texttt{Original Estimate} and \texttt{Time Spent} fields provide an objective, auditable overrun indicator ($\text{Time Spent} > \text{Original Estimate}$). Consequently, our system explicitly separates predicted ML effort-overrun risk from deterministic calendar deadline overdue status.
+
+Equally critical are temporal data leakage (random cross-validation across chronological issue streams), post-creation column leakage (ingesting \texttt{Status}, \texttt{Resolution}, or comments), and silent cross-ecosystem distribution shifts. This study makes three concrete contributions:
+\begin{enumerate}
+    \item A strictly audited, zero-leakage 22-feature effort-overrun pipeline enforcing 1:1 parity between offline training and live API inference, using a \texttt{Resolved < current.Created} min-heap for causal historical workload.
+    \item A frozen zero-shot generalization study on 560 unseen 2020--2026 Apache ASF Jira issues paired with a complete live changelog audit quantifying post-creation mutability (81.96\%) and unresolved right-censoring (15.54\%).
+    \item An operational, tenant-isolated FastAPI + React Copilot combining SHAP local attributions, corrective mitigations, \texttt{BM25Okapi} + \texttt{ChromaDB} RRF ($k=60$) retrieval, and resilient live Gemini 3.5 Flash-Lite grounded synthesis verified across retrieval ablations and unanswerable hallucination traps.
+\end{enumerate}
+
+\section{Literature Review and Research Gap}
+Alhamed and Storer \cite{alhamed2022icsme,alhamed2022josse} introduced the JOSSE benchmark (Zenodo \texttt{10.5281/zenodo.7022735}) covering Apache, JBoss, and Spring Jira issues and evaluated transformer language models against expert estimates. Choetkiertikul et al. \cite{choetkiertikul2019deepse} proposed Deep-SE, combining LSTM and Recurrent Highway Networks across 23,313 Jira issues (16 projects) for story-point regression, while Tawosi et al. \cite{tawosi2022tawos} compiled TAWOS ($>500,000$ issues across 44 Agile projects). However, these works emphasize uncalibrated effort magnitude estimation rather than calibrated binary effort-overrun classification, omit empirical Jira changelog mutability audits, and provide opaque neural predictions without operational XAI mitigations.
+
+Lundberg and Lee \cite{lundberg2017shap} established SHAP from cooperative game theory as the unique additive attribution method satisfying local accuracy, missingness, and consistency; yet software risk dashboards rarely convert local SHAP weights into automated managerial action plans. For unstructured documentation, Lewis et al. \cite{lewis2020rag} formalized RAG, Robertson and Zaragoza \cite{robertson2009bm25} systematized BM25 probabilistic lexical scoring, and Cormack et al. \cite{cormack2009rrf} introduced Reciprocal Rank Fusion (RRF, $k=60$) to merge heterogeneous rankers without score normalization. Still, few unified systems empirically evaluate when Hybrid RRF helps or lags dense semantic retrieval on project-management queries while benchmarking live LLM citation groundedness and trap refusal.
+
+\section{Proposed Methodology}
+\subsection{Formal Target Definition and Anti-Leakage Controls}
+Let $E_{0,i} > 0$ denote \texttt{Original Estimate} (hours) and $E_{\text{act},i} \ge 0$ denote \texttt{Time Spent}. Binary effort overrun is defined as:
+\begin{equation}
+    y_i = \mathbb{I}(E_{\text{act},i} > E_{0,i})
+\end{equation}
+All post-creation execution columns (20 Jira fields including \texttt{Time Spent}, \texttt{Remaining Estimate}, \texttt{Work Ratio}, \texttt{Resolved}, \texttt{Updated}, \texttt{Resolution}, \texttt{Status}, \texttt{Log Work}, \texttt{Comment}, \texttt{Fix Version/s}, \texttt{Votes}, \texttt{Attachment}) are removed prior to feature computation. Splits follow strict chronological ordering by \texttt{Created} UTC timestamps (70\% Train / 15\% Validation / 15\% Holdout Test).
+
+\subsection{Causal Historical Workload via Min-Heap}
+When evaluating issue $i$ created at time $t_{\text{create}}(i)$, a min-heap ordered by \texttt{Resolved} timestamps pops only prior issues $j$ satisfying $t_{\text{resolve}}(j) < t_{\text{create}}(i)$ before updating project and assignee historical overrun counts, smoothed via training prior shrinkage ($\pi_0 = 0.2323$). Rolling 30-day open workloads capture concurrent congestion strictly within $[t_{\text{create}}(i) - 30\text{d}, t_{\text{create}}(i))$.
+
+\section{System Architecture}
+The application follows a decoupled client--server architecture built with React 18 / Vite 6, FastAPI (Python 3.12.16), MongoDB Atlas (\texttt{pm\_copilot}), and ChromaDB 1.5.9. User isolation is enforced across every layer: MongoDB queries filter by \texttt{owner\_id}, logout invalidates JWT identifiers inside a TTL-indexed \texttt{revoked\_tokens} collection, and ChromaDB enforces compound \texttt{owner\_id} + \texttt{project\_id} metadata filters. Inference shares \texttt{app/ml/features.py} (\texttt{FEATURE\_NAMES\_V2}) with offline training scripts to guarantee zero training--serving skew. On Intel macOS (\texttt{x86\_64}), user-local \texttt{libomp.dylib} (\texttt{llvm-openmp 23.1.7}) enables conflict-free execution across \texttt{scikit-learn 1.9.1}, \texttt{xgboost 3.4.1}, and \texttt{shap 0.54.1}.
+
+\section{Dataset Description and Preprocessing}
+From 8,627 raw JOSSE rows across 10 CSV shards (Spring, JBoss, Apache ASF; MIT / CC-BY-4.0), removing missing/non-positive \texttt{Original Estimate} (4,578 rows) and 1 duplicate content fingerprint leaves \textbf{4,048 clean issues} (2004--2019; 23.76\% overrun rate: JBoss 2,123 [25.39\%], Spring 1,006 [18.69\%], ASF 919 [25.57\%]). Chronological splits comprise Train ($n=2,833$, 23.23\% overrun), Validation ($n=607$, 23.06\% overrun), and Test ($n=608$, 26.97\% overrun). Ecosystem share shifts substantially across time: Spring drops from 31.56\% (Train) to 2.63\% (Test), whereas JBoss grows from 42.25\% to 81.74\%.
+
+For Phase 7 unseen verification, \textbf{560 public Apache ASF Jira issues} (2020-01-03 to 2026-09-19 UTC) across 73 projects were collected via Jira REST API v2 with zero overlap and zero duplicates relative to JOSSE (122 overruns, 21.79\%; 542 missing \texttt{Due Date}, 96.79\%). Live changelog inspection (\texttt{?expand=changelog}) across all 560 issues shows 87 unresolved issues (15.54\%, 79 right-censored as within-estimate) and 459 issues (81.96\%) edited after creation, including 124 (22.14\%) with modified \texttt{Original Estimate}, 331 (59.11\%) \texttt{Assignee}, and 184 (32.86\%) \texttt{Description} changes.
+
+\section{Hybrid RAG Methodology}
+PDF uploads ($\le 15\text{ MB}$, non-encrypted, validated magic bytes) are parsed page-wise via \texttt{pypdf} into overlapping 100-word chunks (20-word overlap) indexed in MongoDB and ChromaDB (\texttt{all-MiniLM-L6-v2} ONNX). Retrieval executes sparse \texttt{BM25Okapi} \cite{robertson2009bm25}, dense semantic cosine similarity, or Reciprocal Rank Fusion \cite{cormack2009rrf}:
+\begin{equation}
+    \text{RRF}(d) = \sum_{m \in \{\text{bm25}, \text{sem}\}} \frac{1}{60 + \text{rank}_m(d)}
+\end{equation}
+Synthesized answers (\texttt{qa\_service.py}) mandate inline \texttt{[filename, p.X]} citations and explicit abstention when evidence is missing. Resilience routing targets \texttt{gemini-3.5-flash-lite} with automatic failover to \texttt{gemini-flash-lite-latest} on transient \texttt{503} server spikes, and deterministic \texttt{extractive\_evidence} fallback otherwise.
+
+\section{ML-Based Effort Overrun Prediction}
+Diagnostic analysis of v1 metadata-only \texttt{RandomForest} (Test ROC-AUC 0.5306, FPR 0.9122) attributed poor generalization to missing workload dynamics and Train--Test ecosystem shift. Phase 4 v2 augments the 12 metadata features with 4 prediction-time NLP cues (out-of-fold regularized TF-IDF probability, scope/uncertainty term counts, stack-trace detection, unresolved questions) and 6 causal min-heap history features. \texttt{LogisticRegression} ($C=0.02$), isotonic-calibrated \texttt{RandomForest} \cite{breiman2001rf}, and isotonic-calibrated \texttt{XGBoost} \cite{chen2016xgboost} were tuned on JOSSE Validation alongside \texttt{DummyMajority}, \texttt{DummyStratified}, and \texttt{PlannedHoursBaseline}. Selected strictly on JOSSE Validation ROC-AUC (0.6613, PR-AUC 0.3975, threshold 0.23 at Specificity $\ge 0.60$), \texttt{LogisticRegression v2} was frozen as the production model prior to external evaluation.
+
+\section{Experimental Results and Comparative Analysis}
+Table~\ref{tab:ml_results} compares v1, v2, and frozen external evaluations on the unseen 2020--2026 Apache Jira cohort. On the JOSSE cross-ecosystem Test split, strong L2 regularization kept \texttt{LogisticRegression v2} ahead in ROC-AUC (0.6138) and PR-AUC (0.4220). On the homogeneous external Apache cohort, frozen \texttt{XGBoost v2} achieved 0.7550 ROC-AUC (0.3755 PR-AUC, 0.5207 F1, 0.2922 FPR), while frozen \texttt{LogisticRegression v2} preserved near-zero calibration error (ECE 0.0073, ROC-AUC 0.6238).
+
+\begin{table*}[t]
+\centering
+\caption{Model Comparison Across JOSSE Holdout ($n=608$) and Frozen External Apache Cohort ($n=560$)}
+\label{tab:ml_results}
+\begin{tabular}{llcccccccc}
+\toprule
+Cohort & Model / Baseline & Thresh & Acc & Rec & Spec & FPR & F1 & ROC-AUC & PR-AUC \\
+\midrule
+JOSSE v1 ($n=608$) & Random Forest v1 & 0.20 & 0.3092 & 0.9085 & 0.0878 & 0.9122 & 0.4150 & 0.5306 & 0.3191 \\
+JOSSE v2 ($n=608$) & DummyMajority & 0.50 & 0.7303 & 0.0000 & 1.0000 & 0.0000 & 0.0000 & 0.5000 & 0.2697 \\
+JOSSE v2 ($n=608$) & PlannedHoursBaseline & 0.24 & 0.6760 & 0.0549 & 0.9054 & 0.0946 & 0.0837 & 0.4493 & 0.2451 \\
+JOSSE v2 ($n=608$) & Logistic Regression v2 (val-selected) & 0.23 & 0.4211 & 0.7683 & 0.2928 & 0.7072 & 0.4172 & \textbf{0.6138} & \textbf{0.4220} \\
+JOSSE v2 ($n=608$) & Random Forest v2 (Isotonic) & 0.22 & 0.4622 & 0.7683 & 0.3491 & 0.6509 & \textbf{0.4352} & 0.6030 & 0.3318 \\
+JOSSE v2 ($n=608$) & XGBoost v2 (Isotonic) & 0.24 & 0.5806 & 0.5671 & 0.5856 & 0.4144 & 0.4218 & 0.5795 & 0.3202 \\
+\midrule
+Ext. Apache ($n=560$) & DummyMajority & 0.50 & 0.7821 & 0.0000 & 1.0000 & 0.0000 & 0.0000 & 0.5000 & 0.2179 \\
+Ext. Apache ($n=560$) & PlannedHoursBaseline & 0.24 & 0.5196 & 0.0164 & 0.6598 & 0.3402 & 0.0147 & 0.1220 & 0.1370 \\
+Ext. Apache ($n=560$) & Logistic Regression v2 (frozen prod) & 0.23 & 0.6036 & 0.4754 & 0.6393 & 0.3607 & 0.3432 & 0.6238 & 0.2846 \\
+Ext. Apache ($n=560$) & Random Forest v2 (frozen) & 0.22 & 0.6018 & 0.6885 & 0.5776 & 0.4224 & 0.4297 & 0.7002 & 0.3245 \\
+Ext. Apache ($n=560$) & XGBoost v2 (frozen) & 0.24 & \textbf{0.7107} & \textbf{0.7213} & \textbf{0.7078} & \textbf{0.2922} & \textbf{0.5207} & \textbf{0.7550} & \textbf{0.3755} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Ablation results in Table~\ref{tab:ablation} isolate feature-group contributions: causal history features drive the dominant gain (External XGBoost ROC-AUC $+0.1716$), while NLP features aid external transfer (External LogisticRegression $0.6118 \to 0.6238$; External XGBoost $0.7401 \to 0.7550$). Removing censored unresolved tickets and revised-estimate tickets ($n=366$) lifts frozen \texttt{LogisticRegression v2} to 0.6520 ROC-AUC (0.3461 PR-AUC) and frozen \texttt{XGBoost v2} to 0.7885 ROC-AUC (0.4650 PR-AUC, F1 0.5917), as summarized in Table~\ref{tab:censoring} and illustrated in Figs.~\ref{fig:roc}--\ref{fig:audit}.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../research/paper_artifacts/phase7_external_roc_curves.png}
+\caption{Frozen model ROC curves evaluated zero-shot on the unseen external Apache cohort ($n=560$).}
+\label{fig:roc}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../research/paper_artifacts/phase7_external_audit.png}
+\caption{Post-creation Jira changelog mutability rates and censoring/mutability sensitivity across external cohorts ($n=560 \to 473 \to 366$).}
+\label{fig:audit}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Feature Ablation (ROC-AUC / PR-AUC)}
+\label{tab:ablation}
+\begin{tabular}{lccc}
+\toprule
+Group (Feat.) & LR (Ext.) & RF (Ext.) & XGB (Ext.) \\
+\midrule
+Metadata (12) & 0.5235 / 0.2284 & 0.5275 / 0.2192 & 0.5685 / 0.3208 \\
++NLP (16) & 0.5583 / 0.2432 & 0.6126 / 0.2653 & 0.5800 / 0.2792 \\
++History (18) & 0.6118 / 0.2771 & \textbf{0.7330 / 0.3465} & 0.7401 / \textbf{0.3843} \\
+Full v2 (22) & \textbf{0.6238 / 0.2846} & 0.7002 / 0.3245 & \textbf{0.7550} / 0.3755 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Uncensored \& Unmodified-Estimate Sensitivity (ROC / PR / F1)}
+\label{tab:censoring}
+\begin{tabular}{lccc}
+\toprule
+External Sub-Cohort ($n$) & LR & RF & XGB \\
+\midrule
+Full Cohort (560) & 0.6238 / 0.2846 / 0.3432 & 0.7002 / 0.3245 / 0.4297 & 0.7550 / 0.3755 / 0.5207 \\
+Resolved ($n=473$) & 0.6293 / 0.3135 / 0.3668 & 0.6918 / 0.3455 / 0.4490 & 0.7499 / 0.4009 / 0.5395 \\
+Unmodified Est. ($n=366$) & \textbf{0.6520 / 0.3461 / 0.3679} & \textbf{0.7189 / 0.3881 / 0.4755} & \textbf{0.7885 / 0.4650 / 0.5917} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../research/paper_artifacts/phase7_external_shap_global.png}
+\caption{Top external SHAP feature attributions for frozen \texttt{LogisticRegression v2} ($n=560$).}
+\label{fig:shap}
+\end{figure}
+
+For RAG evaluation (Table~\ref{tab:rag} and Fig.~\ref{fig:rag}), preserving both benchmarks reveals corpus sensitivity: on Phase 5 Expanded (30 queries), dense Semantic retrieval (0.9778 MRR) slightly exceeded Hybrid RRF (0.9556 MRR), whereas on Phase 7 (24 queries + 4 traps), Hybrid RRF led at 0.9722 MRR (1.0000 Recall@3, 0.9583 Precision@1, 300.42~ms mean latency vs. 0.74~ms BM25). Table~\ref{tab:gemini} reports live Gemini synthesis results across all 28 evaluation probes, attaining 1.0000 answer correctness, 1.0000 retrieved citation precision and gold citation recall, 1.0000 context groundedness, 1.0000 unanswerable trap refusal (4/4), and 0.0000 hallucinations (5.93~s mean latency).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{../research/paper_artifacts/phase7_rag_independent.png}
+\caption{Phase 7 retrieval ablation and live Gemini Q\&A evaluation across 24 answerable queries and 4 unanswerable traps.}
+\label{fig:rag}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Live Gemini 3.5 Flash-Lite Synthesis Evaluation ($n=28$)}
+\label{tab:gemini}
+\begin{tabular}{lcc}
+\toprule
+Evaluation Dimension & Scope ($n$) & Observed Result \\
+\midrule
+Live API Completion & Combined (28) & \textbf{1.0000} (28/28) \\
+Answer Correctness & Answerable (24) & \textbf{1.0000} (24/24) \\
+Citation Precision \& Recall & Answerable (24) & \textbf{1.0000 / 1.0000} \\
+Context Groundedness & Answerable (24) & \textbf{1.0000} (24/24) \\
+Unanswerable Trap Refusal & Traps (4) & \textbf{1.0000} (4/4) \\
+Overall Hallucination Rate & Combined (28) & \textbf{0.0000} (0/28) \\
+End-to-End Mean Latency & Combined (28) & 5,932.94 ms (p95: 10,890.74 ms) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{RAG Retrieval Summary Across Benchmarks}
+\label{tab:rag}
+\begin{tabular}{llcccc}
+\toprule
+Benchmark & Mode & MRR & nDCG@5 & R@3 & Lat (ms) \\
+\midrule
+P5 Exp. (30q) & BM25 & 0.8875 & 0.8637 & 0.8667 & --- \\
+P5 Exp. (30q) & Semantic & \textbf{0.9778} & \textbf{0.9654} & \textbf{0.9667} & --- \\
+P5 Exp. (30q) & Hybrid RRF & 0.9556 & 0.9374 & 0.9333 & --- \\
+\midrule
+P7 (24q+4t) & BM25 & 0.9365 & 0.9290 & 0.9375 & \textbf{0.74} \\
+P7 (24q+4t) & Semantic & 0.9514 & 0.9583 & 0.9583 & 307.29 \\
+P7 (24q+4t) & Hybrid RRF & \textbf{0.9722} & \textbf{0.9725} & \textbf{1.0000} & 300.42 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{D. Comparative Evaluation vs. Alam et al. (IEEE Access 2025)}
+Inspection of the public companion notebook (\texttt{SPM-project-repo}) for Alam et al.~\cite{alam2025copilot} shows that headline means (0.8080 \texttt{CountVectorizer} cosine, 0.8521 USE-v4 semantic) span 28 missing \texttt{Analysis.csv} rows split bimodally between 9 open-ended probes (0.4271 / 0.5655) and 19 near-verbatim rows (0.9886 / 0.9880; 16 exact 1.0 ties). On published Table~3 ($n=7$) over the same 65-page \texttt{EkhushBD} SRS PDF (Table~\ref{tab:comparative} and Fig.~5), Hybrid RRF + Gemini doubles strict factual correctness (85.71\% vs.\ 42.86\%), improves key-fact recall (+12.86~pp to 89.29\%) and \texttt{CountVectorizer} cosine (+1.35~pp raw, +7.47~pp without citation tags), and responds 3.07$\times$ faster (1.52~s vs.\ 4.67~s). Across all 28 reconstructed \texttt{EkhushBD} queries (0 fallbacks, ONNX \texttt{all-MiniLM-L6-v2}), our pipeline achieves 93.75\% fact recall, 96.43\% strict citation accuracy, and 89.29\% groundedness in 1.58~s (-15.54~pp raw cosine / -7.07~pp clean vs.\ the mixed 0.8080 headline, and +22.56~pp vs.\ the 9 open-ended notebook rows).
+
+\begin{table*}[t]
+\centering
+\caption{Phase 9 Comparative Evaluation on the EkhushBD Baseline Corpus (CountVec Cosine, ONNX MiniLM Semantic, RAG Quality)}
+\label{tab:comparative}
+\begin{tabular}{llccccccc}
+\toprule
+Subset (n) & System & CountCos & TF-IDF & Semantic & FactRec & Correct & Cited & Lat (s) \\
+\midrule
+Table 3 (7) & Alam et al. (SFT-1 12B) & 0.5660 & 0.4449 & 0.7744 & 0.7643 & 0.4286 & --- & 4.67 \\
+Table 3 (7) & \textbf{Ours (Raw w/ Citations)} & \textbf{0.5795} & \textbf{0.4773} & 0.7597 & \textbf{0.8929} & \textbf{0.8571} & \textbf{1.0000} & \textbf{1.52} \\
+Table 3 (7) & \textbf{Ours (Citation-Stripped)} & \textbf{0.6406} & \textbf{0.5507} & \textbf{0.8376} & \textbf{0.8929} & \textbf{0.8571} & \textbf{1.0000} & \textbf{1.52} \\
+\midrule
+Expanded (28) & \textbf{Ours (Raw / Clean)} & 0.6526 / 0.7373 & 0.5374 / 0.6441 & 0.7020 / 0.8151 & \textbf{0.9375} & \textbf{0.9286} & \textbf{0.9643} & \textbf{1.58} \\
+NB Open (9) & Alam Rows 0--8 (USE-v4$\dagger$) & 0.4271 & --- & 0.5655$\dagger$ & --- & --- & --- & --- \\
+Headline (28) & Alam Private \texttt{Analysis.csv} & 0.8080 & --- & 0.8521$\dagger$ & --- & --- & --- & 4--7 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\section{Research Limitations}
+Key limitations documented in this study include: (1) static JOSSE CSVs omit historical changelogs, and 81.96\% of external Apache issues exhibited post-creation field edits (22.14\% mutable \texttt{Original Estimate}); (2) 15.54\% unresolved external issues cause conservative right-censoring; (3) sparse \texttt{Due Date} coverage (93.3\%--96.8\% missing) restricts prediction strictly to effort overrun rather than missed calendar deadlines; (4) while JOSSE carries explicit CC-BY-4.0 / MIT licenses, live ASF Jira exports carry Apache-2.0 contributor governance without a standalone OSI open-data dataset license file; (5) Phase 7 RAG documents and relevance annotations are internally author-curated rather than independent third-party human judgments; (6) Phase 9 external baseline comparison~\cite{alam2025copilot} is constrained by omitted \texttt{Analysis.csv} rows, embedded Q\&A text inside \texttt{Dataset\_for\_ChatBot.pdf} pp.~48--64, \texttt{all-MiniLM-L6-v2} vs.\ USE-v4 semantic encoder variance, and page-isolated chunking triggering \texttt{T3\_Q1}'s conservative abstention; and (7) live Gemini calls add $\approx$1.3--5.9~s latency over 0.30~s retrieval and require model fallback resilience during external \texttt{503} demand spikes.
+
+\section{Conclusion and Future Scope}
+We presented an integrated, audit-verified Project Management Copilot bridging zero-leakage Jira effort-overrun prediction, SHAP explanations, mitigation playbooks, and page-cited Hybrid RAG. Empirical findings confirm that causal min-heap history provides the primary ML lift, external changelog mutability and censoring substantially influence raw Jira labels, and resilient multi-model Gemini routing achieves zero-hallucination grounded synthesis alongside neutral reporting of mixed retrieval ablations. Future work includes ingesting full Jira changelog histories at training and inference time to eliminate post-creation mutability, survival-aware modeling for unresolved tickets, cross-ecosystem adaptive ensembling, and third-party human-annotated enterprise RAG benchmarks with streaming responses.
+
+\begin{thebibliography}{11}
+\bibitem{alhamed2022icsme} M. Alhamed and T. Storer, ``Evaluation of Context-Aware Language Models and Experts for Effort Estimation of Software Maintenance Issues,'' in \emph{Proc. IEEE Int. Conf. Softw. Maintenance and Evolution (ICSME)}, 2022, pp. 129--138, doi: \url{10.1109/ICSME55016.2022.00020}.
+\bibitem{alhamed2022josse} M. Alhamed and T. Storer, ``JOSSE: A Software Development Effort Dataset Annotated with Expert Estimates,'' Zenodo, Aug. 25, 2022, doi: \url{10.5281/zenodo.7022735}.
+\bibitem{lundberg2017shap} S. M. Lundberg and S.-I. Lee, ``A Unified Approach to Interpreting Model Predictions,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 30, 2017, pp. 4766--4777.
+\bibitem{lewis2020rag} P. Lewis et al., ``Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks,'' in \emph{Adv. Neural Inf. Process. Syst. (NeurIPS)}, vol. 33, 2020, pp. 9459--9474.
+\bibitem{choetkiertikul2019deepse} M. Choetkiertikul, H. K. Dam, T. Tran, T. Pham, A. K. Ghose, and T. Menzies, ``A Deep Learning Model for Estimating Story Points,'' \emph{IEEE Trans. Softw. Eng.}, vol. 45, no. 7, pp. 637--656, Jul. 2019, doi: \url{10.1109/TSE.2018.2792473}.
+\bibitem{tawosi2022tawos} V. Tawosi, A. Al-Subaihin, R. Moussa, and F. Sarro, ``A Versatile Dataset of Agile Open Source Software Projects,'' in \emph{Proc. 19th Int. Conf. Mining Softw. Repositories (MSR)}, 2022, pp. 707--711, doi: \url{10.1145/3524842.3528029}.
+\bibitem{chen2016xgboost} T. Chen and C. Guestrin, ``XGBoost: A Scalable Tree Boosting System,'' in \emph{Proc. 22nd ACM SIGKDD Int. Conf. Knowl. Discov. Data Min.}, 2016, pp. 785--794, doi: \url{10.1145/2939672.2939785}.
+\bibitem{robertson2009bm25} S. E. Robertson and H. Zaragoza, ``The Probabilistic Relevance Framework: BM25 and Beyond,'' \emph{Found. Trends Inf. Retr.}, vol. 4, no. 1--2, pp. 1--174, 2009, doi: \url{10.1561/1500000019}.
+\bibitem{cormack2009rrf} G. V. Cormack, C. L. A. Clarke, and S. B\"{u}ttcher, ``Reciprocal rank fusion outperforms condorcet and individual rank learning methods,'' in \emph{Proc. 32nd Int. ACM SIGIR Conf.}, 2009, pp. 758--759, doi: \url{10.1145/1571941.1572114}.
+\bibitem{breiman2001rf} L. Breiman, ``Random Forests,'' \emph{Mach. Learn.}, vol. 45, no. 1, pp. 5--32, 2001, doi: \url{10.1023/A:1010933404324}.
+\bibitem{alam2025copilot} K. Alam, M. H. Bhuiyan, M. S. Islam, A. H. Chowdhury, Z. A. Bhuiyan, and S. Ahmmed, ``Co-Pilot for Project Managers: Developing a PDF-Driven AI Chatbot for Facilitating Project Management,'' \emph{IEEE Access}, vol. 13, pp. 43079--43096, 2025, doi: \url{10.1109/ACCESS.2025.3548519}.
+\end{thebibliography}
+
+\end{document}

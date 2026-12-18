@@ -1,0 +1,82 @@
+{
+  "dataset_name": "JOSSE (JIRA Open-Source Software Effort Dataset) - Raw Jira CSV Subset",
+  "source_repository": "https://github.com/ml-see/josse",
+  "zenodo_doi": "10.5281/zenodo.7022735",
+  "licenses": [
+    "MIT (GitHub ml-see/josse)",
+    "CC-BY-4.0 (Zenodo 7022735)"
+  ],
+  "downloaded_at_utc": "2026-12-07T10:53:34.760461+00:00",
+  "files": [
+    {
+      "original_filename": "1_Spring JIRA 2019-05-10T02_36_03+0000.csv",
+      "local_filename": "1_Spring_JIRA_2019-05-10T02_36_03+0000.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/1_Spring%20JIRA%202019-05-10T02_36_03%2B0000.csv",
+      "bytes": 2121616,
+      "sha256": "c34e67bfc034b7942bb608f551de8cdd9d2bc21df706a12caee490264f302cf0"
+    },
+    {
+      "original_filename": "2_Spring JIRA 2019-05-10T02_36_56+0000.csv",
+      "local_filename": "2_Spring_JIRA_2019-05-10T02_36_56+0000.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/2_Spring%20JIRA%202019-05-10T02_36_56%2B0000.csv",
+      "bytes": 1906255,
+      "sha256": "56b85457647575be93eb7561b5a29e121d608c7cee6743d73a5092b5a2b96d25"
+    },
+    {
+      "original_filename": "1_JBoss Issue Tracker 2019-05-09T21_01_59-0400.csv",
+      "local_filename": "1_JBoss_Issue_Tracker_2019-05-09T21_01_59-0400.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/1_JBoss%20Issue%20Tracker%202019-05-09T21_01_59-0400.csv",
+      "bytes": 6149518,
+      "sha256": "60533e24220726f61423f694bf4547a7c6cf7339eb5d64a6776448ff04d129d2"
+    },
+    {
+      "original_filename": "2_JBoss Issue Tracker 2019-05-09T21_47_57-0400.csv",
+      "local_filename": "2_JBoss_Issue_Tracker_2019-05-09T21_47_57-0400.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/2_JBoss%20Issue%20Tracker%202019-05-09T21_47_57-0400.csv",
+      "bytes": 4138433,
+      "sha256": "80570d70c0fc31383c4968b398339290da586d9b1e79439ed74664f75e12985e"
+    },
+    {
+      "original_filename": "3_JBoss Issue Tracker 2019-05-09T21_51_46-0400.csv",
+      "local_filename": "3_JBoss_Issue_Tracker_2019-05-09T21_51_46-0400.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/3_JBoss%20Issue%20Tracker%202019-05-09T21_51_46-0400.csv",
+      "bytes": 254702,
+      "sha256": "65460e14777d81f816103c11db282cdcbeea44b5138bce2ff24e48336e4b736a"
+    },
+    {
+      "original_filename": "1_ASF JIRA 2019-05-10T02_08_53+0000.csv",
+      "local_filename": "1_ASF_JIRA_2019-05-10T02_08_53+0000.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/1_ASF%20JIRA%202019-05-10T02_08_53%2B0000.csv",
+      "bytes": 10713933,
+      "sha256": "b90eb01b6e8e0f603a23f7de8f61968916dab0d5ab2b6f5c1ff17d9734483ec9"
+    },
+    {
+      "original_filename": "17_ASF JIRA 2019-05-10T02_31_02+0000.csv",
+      "local_filename": "17_ASF_JIRA_2019-05-10T02_31_02+0000.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/17_ASF%20JIRA%202019-05-10T02_31_02%2B0000.csv",
+      "bytes": 8650223,
+      "sha256": "dfe75338e5133efabb6ce31d0583075b514701d0a0e7b826516d053999a6d42c"
+    },
+    {
+      "original_filename": "18_ASF JIRA 2019-05-10T02_31_52+0000.csv",
+      "local_filename": "18_ASF_JIRA_2019-05-10T02_31_52+0000.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/18_ASF%20JIRA%202019-05-10T02_31_52%2B0000.csv",
+      "bytes": 5231750,
+      "sha256": "ced1c83be291e999ddab0cf2147e238f316854c75246947fc1f8cfff76e282fd"
+    },
+    {
+      "original_filename": "19_ASF JIRA 2020-09-17T16_07_01+0000.csv",
+      "local_filename": "19_ASF_JIRA_2020-09-17T16_07_01+0000.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/19_ASF%20JIRA%202020-09-17T16_07_01%2B0000.csv",
+      "bytes": 15200,
+      "sha256": "a14ddec60197bc5d27301992b575ed4b2b4eb5786f0c8168329fe0b893676c7f"
+    },
+    {
+      "original_filename": "20_ASF JIRA 2020-09-18T09 11 50+0000.csv",
+      "local_filename": "20_ASF_JIRA_2020-09-18T09_11_50+0000.csv",
+      "source_url": "https://raw.githubusercontent.com/ml-see/josse/main/dataset_replication/raw_data/20_ASF%20JIRA%202020-09-18T09%2011%2050%2B0000.csv",
+      "bytes": 7985,
+      "sha256": "b4c5818a06279d48af4407e310d54c856c75ebcbd5d8f5411acde8dc9e62ba7d"
+    }
+  ]
+}

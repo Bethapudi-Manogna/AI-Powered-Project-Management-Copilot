@@ -1,0 +1,309 @@
+{
+  "experiment": "Phase 4: Jira Task Effort Overrun Prediction & SHAP Explainability",
+  "dataset": "JOSSE Raw Jira CSVs (Spring, JBoss, Apache ASF)",
+  "target_definition": "is_effort_overrun = 1 if Time Spent > Original Estimate else 0",
+  "random_state": 42,
+  "generated_at_utc": "2026-12-07T11:00:14.464111+00:00",
+  "audit": {
+    "raw_total_rows": 8627,
+    "missing_due_date_rows": 8045,
+    "missing_original_estimate_rows": 4264,
+    "non_positive_original_estimate_rows": 314,
+    "missing_time_spent_rows": 0,
+    "missing_created_dt_rows": 0,
+    "missing_priority_rows": 0,
+    "missing_assignee_rows": 323,
+    "missing_description_rows": 1280,
+    "labeled_before_dedup": 4049,
+    "duplicate_issue_keys_removed": 0,
+    "duplicate_content_removed": 1,
+    "final_clean_rows": 4048,
+    "class_distribution": {
+      "0_within_estimate": 3086,
+      "1_effort_overrun": 962,
+      "overrun_rate": 0.2376
+    },
+    "ecosystem_breakdown": {
+      "Apache_ASF": {
+        "count": 919,
+        "overrun_rate": 0.2557
+      },
+      "JBoss": {
+        "count": 2123,
+        "overrun_rate": 0.2539
+      },
+      "Spring": {
+        "count": 1006,
+        "overrun_rate": 0.1869
+      }
+    },
+    "date_range_utc": {
+      "min_created": "2004-05-13T07:51:00+00:00",
+      "max_created": "2019-12-06T13:52:00+00:00"
+    },
+    "excluded_leaking_columns": [
+      "Time Spent",
+      "\u03a3 Time Spent",
+      "Remaining Estimate",
+      "Work Ratio",
+      "Resolved",
+      "Updated",
+      "Last Viewed",
+      "Resolution",
+      "Status",
+      "Log Work",
+      "Comment",
+      "Fix Version/s",
+      "Votes",
+      "Attachment",
+      "Custom field (Days since last comment)",
+      "Custom field (First Response Date)",
+      "Custom field (Last commented by a User)",
+      "Custom field (Last updater)",
+      "Custom field (Actual Story Points)",
+      "Custom field (Pull Request URL)"
+    ],
+    "prediction_time_features": [
+      "planned_hours",
+      "log_planned_hours",
+      "priority_level",
+      "dependency_count",
+      "title_char_len",
+      "title_word_count",
+      "description_char_len",
+      "description_word_count",
+      "has_description",
+      "has_assignee",
+      "created_dayofweek",
+      "created_month"
+    ]
+  },
+  "splits": {
+    "strategy": "Chronological split ordered by Jira issue Created UTC timestamp",
+    "train": {
+      "rows": 2833,
+      "overrun_rate": 0.2323,
+      "min_created": "2004-05-13T07:51:00+00:00",
+      "max_created": "2011-09-21T09:02:00+00:00"
+    },
+    "validation": {
+      "rows": 607,
+      "overrun_rate": 0.2306,
+      "min_created": "2011-09-22T08:19:00+00:00",
+      "max_created": "2014-01-06T19:42:00+00:00"
+    },
+    "test": {
+      "rows": 608,
+      "overrun_rate": 0.2697,
+      "min_created": "2014-01-09T23:14:00+00:00",
+      "max_created": "2019-12-06T13:52:00+00:00"
+    }
+  },
+  "selection_criterion": "Validation PR-AUC (tie-breaker: Validation ROC-AUC; threshold tuned on Validation F1)",
+  "selected_model": "RandomForest",
+  "risk_thresholds": {
+    "medium": 0.3,
+    "high": 0.55,
+    "critical": 0.75
+  },
+  "models": {
+    "LogisticRegression": {
+      "best_params": {
+        "C": 5.0,
+        "class_weight": null
+      },
+      "validation": {
+        "threshold": 0.22,
+        "accuracy": 0.4778,
+        "precision": 0.2689,
+        "recall": 0.7357,
+        "f1_score": 0.3939,
+        "roc_auc": 0.5575,
+        "pr_auc": 0.2709,
+        "confusion_matrix": [
+          [
+            187,
+            280
+          ],
+          [
+            37,
+            103
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.22,
+        "accuracy": 0.3405,
+        "precision": 0.2699,
+        "recall": 0.8476,
+        "f1_score": 0.4094,
+        "roc_auc": 0.4912,
+        "pr_auc": 0.2767,
+        "confusion_matrix": [
+          [
+            68,
+            376
+          ],
+          [
+            25,
+            139
+          ]
+        ]
+      }
+    },
+    "RandomForest": {
+      "best_params": {
+        "n_estimators": 400,
+        "max_depth": 6,
+        "min_samples_leaf": 3,
+        "class_weight": null
+      },
+      "validation": {
+        "threshold": 0.2,
+        "accuracy": 0.3295,
+        "precision": 0.2367,
+        "recall": 0.8571,
+        "f1_score": 0.3709,
+        "roc_auc": 0.5184,
+        "pr_auc": 0.2868,
+        "confusion_matrix": [
+          [
+            80,
+            387
+          ],
+          [
+            20,
+            120
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.2,
+        "accuracy": 0.3092,
+        "precision": 0.269,
+        "recall": 0.9085,
+        "f1_score": 0.415,
+        "roc_auc": 0.5306,
+        "pr_auc": 0.3191,
+        "confusion_matrix": [
+          [
+            39,
+            405
+          ],
+          [
+            15,
+            149
+          ]
+        ]
+      }
+    },
+    "XGBoost": {
+      "best_params": {
+        "n_estimators": 150,
+        "max_depth": 5,
+        "learning_rate": 0.03,
+        "scale_pos_weight": 1.0
+      },
+      "validation": {
+        "threshold": 0.2,
+        "accuracy": 0.4135,
+        "precision": 0.2259,
+        "recall": 0.6357,
+        "f1_score": 0.3333,
+        "roc_auc": 0.5283,
+        "pr_auc": 0.2783,
+        "confusion_matrix": [
+          [
+            162,
+            305
+          ],
+          [
+            51,
+            89
+          ]
+        ]
+      },
+      "test": {
+        "threshold": 0.2,
+        "accuracy": 0.3783,
+        "precision": 0.2664,
+        "recall": 0.7439,
+        "f1_score": 0.3923,
+        "roc_auc": 0.5172,
+        "pr_auc": 0.3048,
+        "confusion_matrix": [
+          [
+            108,
+            336
+          ],
+          [
+            42,
+            122
+          ]
+        ]
+      }
+    }
+  },
+  "global_shap_importance": [
+    {
+      "feature": "created_month",
+      "label": "Created Month (1-12)",
+      "mean_abs_shap": 0.01238
+    },
+    {
+      "feature": "planned_hours",
+      "label": "Planned Effort (Hours)",
+      "mean_abs_shap": 0.00706
+    },
+    {
+      "feature": "log_planned_hours",
+      "label": "Log Planned Effort",
+      "mean_abs_shap": 0.0066
+    },
+    {
+      "feature": "title_char_len",
+      "label": "Title Length (Chars)",
+      "mean_abs_shap": 0.00623
+    },
+    {
+      "feature": "description_word_count",
+      "label": "Description Word Count",
+      "mean_abs_shap": 0.00615
+    },
+    {
+      "feature": "description_char_len",
+      "label": "Description Length (Chars)",
+      "mean_abs_shap": 0.00586
+    },
+    {
+      "feature": "title_word_count",
+      "label": "Title Word Count",
+      "mean_abs_shap": 0.00524
+    },
+    {
+      "feature": "created_dayofweek",
+      "label": "Created Day of Week (0-6)",
+      "mean_abs_shap": 0.00513
+    },
+    {
+      "feature": "priority_level",
+      "label": "Priority Level (1-4)",
+      "mean_abs_shap": 0.00296
+    },
+    {
+      "feature": "dependency_count",
+      "label": "Dependency Count",
+      "mean_abs_shap": 0.00282
+    },
+    {
+      "feature": "has_assignee",
+      "label": "Has Assignee",
+      "mean_abs_shap": 0.00039
+    },
+    {
+      "feature": "has_description",
+      "label": "Has Description",
+      "mean_abs_shap": 0.00034
+    }
+  ]
+}

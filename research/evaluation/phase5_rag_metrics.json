@@ -1,0 +1,452 @@
+{
+  "experiment": "Phase 5: RAG Retrieval Ablation (BM25 vs. Semantic vs. Hybrid RRF)",
+  "corpus_source_type": "curated_benchmark_corpus",
+  "corpus_stats": {
+    "documents": 4,
+    "pages": 8,
+    "chunks": 8,
+    "queries": 12,
+    "lexical_queries": 5,
+    "semantic_queries": 7
+  },
+  "rrf_k": 60,
+  "embedding_model": "ChromaDB Default (all-MiniLM-L6-v2 ONNX)",
+  "generated_at_utc": "2026-12-07T13:46:26.150658+00:00",
+  "modes": {
+    "bm25": {
+      "summary": {
+        "mrr": 0.9583,
+        "recall@1": 0.9167,
+        "precision@1": 0.9167,
+        "recall@3": 1.0,
+        "precision@3": 0.3333,
+        "recall@5": 1.0,
+        "precision@5": 0.2
+      },
+      "per_query": [
+        {
+          "qid": "Q01",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q02",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q03",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q04",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q05",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q06",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q07",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q08",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q09",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q10",
+          "type": "semantic",
+          "mrr": 0.5,
+          "recall@1": 0.0,
+          "precision@1": 0.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q11",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q12",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        }
+      ]
+    },
+    "semantic": {
+      "summary": {
+        "mrr": 0.9583,
+        "recall@1": 0.9167,
+        "precision@1": 0.9167,
+        "recall@3": 1.0,
+        "precision@3": 0.3333,
+        "recall@5": 1.0,
+        "precision@5": 0.2
+      },
+      "per_query": [
+        {
+          "qid": "Q01",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q02",
+          "type": "semantic",
+          "mrr": 0.5,
+          "recall@1": 0.0,
+          "precision@1": 0.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q03",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q04",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q05",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q06",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q07",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q08",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q09",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q10",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q11",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q12",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        }
+      ]
+    },
+    "hybrid": {
+      "summary": {
+        "mrr": 1.0,
+        "recall@1": 1.0,
+        "precision@1": 1.0,
+        "recall@3": 1.0,
+        "precision@3": 0.3333,
+        "recall@5": 1.0,
+        "precision@5": 0.2
+      },
+      "per_query": [
+        {
+          "qid": "Q01",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q02",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q03",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q04",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q05",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q06",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q07",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q08",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q09",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q10",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q11",
+          "type": "lexical",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        },
+        {
+          "qid": "Q12",
+          "type": "semantic",
+          "mrr": 1.0,
+          "recall@1": 1.0,
+          "precision@1": 1.0,
+          "recall@3": 1.0,
+          "precision@3": 0.3333,
+          "recall@5": 1.0,
+          "precision@5": 0.2
+        }
+      ]
+    }
+  }
+}
