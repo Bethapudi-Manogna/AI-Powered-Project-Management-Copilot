@@ -26,6 +26,7 @@ import {
 } from "recharts";
 import { mlApi, projectsApi } from "../api/client.js";
 import { StatusBadge } from "../components/StatusBadge.jsx";
+import { cleanRecommendationRationale, sanitizeUserFacingText } from "../utils/textSanitizer.js";
 
 const RISK_BADGE_MAP = {
   Low: "badge-green",
@@ -51,12 +52,12 @@ function ShapChart({ contributions }) {
           <YAxis type="category" dataKey="label" width={155} tick={{ fontSize: 11 }} />
           <Tooltip
             formatter={(value, _name, item) => [
-              `${Number(value).toFixed(4)} (val=${item?.payload?.value})`,
-              "Impact",
+              `${Number(value) >= 0 ? "+" : ""}${Number(value).toFixed(4)} (value: ${item?.payload?.value})`,
+              "Risk Impact",
             ]}
           />
           <ReferenceLine x={0} stroke="#0f172a" />
-          <Bar dataKey="shap_value" name="SHAP Impact" radius={[4, 4, 4, 4]}>
+          <Bar dataKey="shap_value" name="Risk Factor Impact" radius={[4, 4, 4, 4]}>
             {topContribs.map((entry) => (
               <Cell
                 key={entry.feature}
@@ -85,7 +86,7 @@ function RecommendationsList({ items }) {
           }}
         >
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
-            <strong style={{ fontSize: "0.9rem" }}>{rec.title}</strong>
+            <strong style={{ fontSize: "0.9rem" }}>{sanitizeUserFacingText(rec.title)}</strong>
             <span
               className={`badge ${
                 rec.severity === "critical"
@@ -97,13 +98,15 @@ function RecommendationsList({ items }) {
                   : "badge-green"
               }`}
             >
-              {rec.category}
+              {sanitizeUserFacingText(rec.category)}
             </span>
           </div>
           <p style={{ margin: "0.35rem 0 0.25rem", fontSize: "0.86rem", color: "#1e293b" }}>
-            {rec.action}
+            {cleanRecommendationRationale(rec.action)}
           </p>
-          <div style={{ fontSize: "0.78rem", color: "#64748b" }}>{rec.rationale}</div>
+          <div style={{ fontSize: "0.78rem", color: "#64748b" }}>
+            {cleanRecommendationRationale(rec.rationale)}
+          </div>
         </div>
       ))}
     </div>
@@ -118,6 +121,7 @@ export function RiskAnalysisPage() {
   const [selectedProjectId, setSelectedProjectId] = useState("");
   const [assessment, setAssessment] = useState(null);
   const [selectedTask, setSelectedTask] = useState(null);
+  const [taskScopeFilter, setTaskScopeFilter] = useState("open");
   const [benchmark, setBenchmark] = useState(null);
 
   const [loadingProjects, setLoadingProjects] = useState(true);
@@ -172,7 +176,8 @@ export function RiskAnalysisPage() {
     try {
       const data = await mlApi.projectRisk(projectId);
       setAssessment(data);
-      setSelectedTask(data.tasks[0] || null);
+      const firstOpen = (data.tasks || []).find((t) => t.status !== "completed");
+      setSelectedTask(firstOpen || data.tasks[0] || null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to evaluate project risk.");
     } finally {
@@ -260,8 +265,8 @@ export function RiskAnalysisPage() {
       <div className="alert alert-info" style={{ marginBottom: "1rem" }}>
         <Info size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
         <span>
-          <strong>Advisory Note:</strong> Risk probabilities estimate effort-overrun likelihood
-          and are advisory indicators, not guaranteed deadline predictions.
+          <strong>Advisory:</strong> Risk scores estimate the likelihood of effort exceeding planned
+          hours across open tasks and are advisory only—not guaranteed completion dates.
         </span>
       </div>
 
@@ -329,33 +334,33 @@ export function RiskAnalysisPage() {
             <>
               <div className="kpi-grid">
                 <div className="kpi-card">
-                  <div className="kpi-top">Project Risk Tier</div>
+                  <div className="kpi-top">Overall Risk Level</div>
                   <div className="kpi-value" style={{ fontSize: "1.4rem" }}>
                     <RiskBadge level={assessment.project_risk_level} />
                   </div>
                   <div className="kpi-sub">
-                    Composite Score: {(assessment.project_risk_score * 100).toFixed(1)}%
+                    Risk Index: {(assessment.project_risk_score * 100).toFixed(1)}%
                   </div>
                 </div>
 
                 <div className="kpi-card">
-                  <div className="kpi-top">Open Tasks Analyzed</div>
+                  <div className="kpi-top">Open Tasks Reviewed</div>
                   <div className="kpi-value">{assessment.open_tasks}</div>
                   <div className="kpi-sub">{assessment.total_tasks} total tasks in project</div>
                 </div>
 
                 <div className="kpi-card">
-                  <div className="kpi-top">High / Critical Effort Risk</div>
+                  <div className="kpi-top">High &amp; Critical Risk</div>
                   <div className="kpi-value">
                     {assessment.high_risk_tasks + assessment.critical_risk_tasks}
                   </div>
                   <div className="kpi-sub">
-                    {assessment.critical_risk_tasks} Critical · {assessment.high_risk_tasks} High
+                    {assessment.critical_risk_tasks} Critical · {assessment.high_risk_tasks} High (open tasks)
                   </div>
                 </div>
 
                 <div className="kpi-card">
-                  <div className="kpi-top">Calendar Overdue Tasks</div>
+                  <div className="kpi-top">Overdue Open Tasks</div>
                   <div
                     className="kpi-value"
                     style={{ color: assessment.overdue_tasks > 0 ? "#b91c1c" : "#15803d" }}
@@ -363,7 +368,7 @@ export function RiskAnalysisPage() {
                     {assessment.overdue_tasks}
                   </div>
                   <div className="kpi-sub">
-                    Mean Open Overrun Prob: {(assessment.mean_open_overrun_probability * 100).toFixed(1)}%
+                    Avg. Effort-Overrun Risk: {(assessment.mean_open_overrun_probability * 100).toFixed(1)}%
                   </div>
                 </div>
               </div>
@@ -372,7 +377,7 @@ export function RiskAnalysisPage() {
                 <div className="card-header">
                   <h4 className="card-title" style={{ display: "flex", alignItems: "center", gap: "0.45rem" }}>
                     <Lightbulb size={17} color="#d97706" />
-                    Project-Level Corrective Recommendations
+                    Recommended Project Actions
                   </h4>
                 </div>
                 <RecommendationsList items={assessment.project_recommendations} />
@@ -387,27 +392,54 @@ export function RiskAnalysisPage() {
                     Add Tasks
                   </Link>
                 </div>
-              ) : (
+              ) : (() => {
+                const openTasksOnly = assessment.tasks.filter((t) => t.status !== "completed");
+                const displayedTasks = taskScopeFilter === "open" ? openTasksOnly : assessment.tasks;
+                const completedCount = assessment.tasks.length - openTasksOnly.length;
+
+                return (
                 <div className="two-col">
                   <div className="card">
                     <div className="card-header">
-                      <h4 className="card-title">Task Risk Rankings</h4>
-                      <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
-                        Click a task to inspect key risk factors
-                      </span>
+                      <div>
+                        <h4 className="card-title">Task Effort-Overrun Rankings</h4>
+                        <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                          {taskScopeFilter === "open"
+                            ? `Showing ${openTasksOnly.length} open task(s)${completedCount > 0 ? ` · ${completedCount} completed excluded` : ""}`
+                            : `Showing all ${assessment.tasks.length} tasks (includes ${completedCount} completed)`}
+                        </span>
+                      </div>
+                      {completedCount > 0 && (
+                        <div style={{ display: "flex", gap: "0.35rem" }}>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${taskScopeFilter === "open" ? "btn-primary" : "btn-secondary"}`}
+                            onClick={() => setTaskScopeFilter("open")}
+                          >
+                            Open ({openTasksOnly.length})
+                          </button>
+                          <button
+                            type="button"
+                            className={`btn btn-sm ${taskScopeFilter === "all" ? "btn-primary" : "btn-secondary"}`}
+                            onClick={() => setTaskScopeFilter("all")}
+                          >
+                            All ({assessment.tasks.length})
+                          </button>
+                        </div>
+                      )}
                     </div>
                     <div className="table-wrap">
                       <table>
                         <thead>
                           <tr>
                             <th>Task</th>
-                            <th>Effort Overrun</th>
-                            <th>Risk</th>
-                            <th>Schedule</th>
+                            <th>Overrun Risk</th>
+                            <th>Level</th>
+                            <th>Status</th>
                           </tr>
                         </thead>
                         <tbody>
-                          {assessment.tasks.map((t) => {
+                          {displayedTasks.map((t) => {
                             const isSelected = selectedTask?.task_id === t.task_id;
                             return (
                               <tr
@@ -462,19 +494,23 @@ export function RiskAnalysisPage() {
                         </div>
                       </div>
 
-                      <h5 style={{ margin: "0 0 0.4rem", fontSize: "0.88rem" }}>
-                        Key Risk Factors (Red = Increases Risk, Green = Reduces Risk)
+                      <h5 style={{ margin: "0 0 0.25rem", fontSize: "0.88rem" }}>
+                        Key Risk Factors
                       </h5>
+                      <div style={{ fontSize: "0.76rem", color: "#64748b", marginBottom: "0.45rem" }}>
+                        Red increases effort-overrun risk; green reduces risk.
+                      </div>
                       <ShapChart contributions={selectedTask.shap_contributions} />
 
                       <h5 style={{ margin: "0.9rem 0 0.5rem", fontSize: "0.88rem" }}>
-                        Actionable Corrective Recommendations
+                        Suggested Next Steps
                       </h5>
                       <RecommendationsList items={selectedTask.recommendations} />
                     </div>
                   )}
                 </div>
-              )}
+                );
+              })()}
             </>
           ) : null}
         </>
@@ -571,19 +607,19 @@ export function RiskAnalysisPage() {
               </label>
               <button type="submit" className="btn btn-primary" disabled={runningWhatIf}>
                 {runningWhatIf && <Loader2 size={15} className="spin" />}
-                <span>Predict & Explain</span>
+                <span>Estimate Risk</span>
               </button>
             </form>
           </div>
 
           <div className="card">
             <h4 className="card-title" style={{ marginBottom: "0.9rem" }}>
-              Simulation Output &amp; Key Risk Factors
+              Estimated Risk &amp; Key Factors
             </h4>
             {!whatIfResult ? (
               <p style={{ color: "#64748b", margin: 0 }}>
-                Adjust the hypothetical task attributes and click &ldquo;Predict &amp; Explain&rdquo;
-                to inspect estimated effort-overrun risk and key contributing factors.
+                Adjust the hypothetical task attributes and click &ldquo;Estimate Risk&rdquo;
+                to inspect effort-overrun likelihood and key contributing factors.
               </p>
             ) : (
               <>
@@ -595,7 +631,7 @@ export function RiskAnalysisPage() {
                 </div>
                 <ShapChart contributions={whatIfResult.shap_contributions} />
                 <h5 style={{ margin: "0.9rem 0 0.5rem", fontSize: "0.88rem" }}>
-                  Corrective Recommendations
+                  Suggested Next Steps
                 </h5>
                 <RecommendationsList items={whatIfResult.recommendations} />
               </>

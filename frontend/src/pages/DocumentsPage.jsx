@@ -15,16 +15,18 @@ import {
   Trash2,
   Upload,
 } from "lucide-react";
-import { chatApi, documentsApi, projectsApi, ragApi } from "../api/client.js";
+import { documentsApi, projectsApi, ragApi } from "../api/client.js";
+import { ExpandableSources } from "../components/ExpandableSources.jsx";
+import { MarkdownContent } from "../components/MarkdownContent.jsx";
 import { Modal } from "../components/Modal.jsx";
 import { useToast } from "../context/ToastContext.jsx";
+import { sanitizeUserFacingText } from "../utils/textSanitizer.js";
 
 export function DocumentsPage() {
   const { addToast } = useToast();
   const [projects, setProjects] = useState([]);
   const [documents, setDocuments] = useState([]);
   const [filterProject, setFilterProject] = useState("");
-  const [geminiModel, setGeminiModel] = useState("gemini-3.5-flash-lite");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -59,16 +61,12 @@ export function DocumentsPage() {
     setLoading(true);
     setError("");
     try {
-      const [projList, docList, gemStat] = await Promise.all([
+      const [projList, docList] = await Promise.all([
         projectsApi.list(),
         documentsApi.list(filterProject),
-        chatApi.geminiStatus().catch(() => null),
       ]);
       setProjects(projList);
       setDocuments(docList);
-      if (gemStat?.model) {
-        setGeminiModel(gemStat.model);
-      }
       if (projList.length > 0) {
         setUploadProject((prev) => prev || projList[0].id);
       }
@@ -94,7 +92,7 @@ export function DocumentsPage() {
     try {
       const doc = await documentsApi.upload(uploadProject, pdfFile);
       addToast(
-        `Indexed "${doc.filename}" (${doc.page_count} page(s), ${doc.chunk_count} chunk(s)).`,
+        `Uploaded "${doc.filename}" (${doc.page_count} page(s), ${doc.chunk_count} section(s)).`,
         "success"
       );
       setPdfFile(null);
@@ -242,7 +240,7 @@ export function DocumentsPage() {
       {/* Upload Form */}
       <div className="card">
         <h4 className="card-title" style={{ marginBottom: "0.85rem" }}>
-          Upload & Index PDF Document
+          Upload Document
         </h4>
         <form onSubmit={handleUpload} className="form-grid" style={{ alignItems: "end" }}>
           <div className="field" style={{ marginBottom: 0 }}>
@@ -283,7 +281,7 @@ export function DocumentsPage() {
             disabled={uploading || projects.length === 0}
           >
             {uploading ? <Loader2 size={16} className="spin" /> : <Upload size={16} />}
-            <span>{uploading ? "Extracting & Indexing..." : "Upload & Index PDF"}</span>
+            <span>{uploading ? "Uploading..." : "Upload Document"}</span>
           </button>
         </form>
       </div>
@@ -291,7 +289,7 @@ export function DocumentsPage() {
       {/* Uploaded Documents List */}
       <div className="card">
         <div className="card-header">
-          <h4 className="card-title">Indexed Documents ({documents.length})</h4>
+          <h4 className="card-title">Project Documents ({documents.length})</h4>
           <button
             type="button"
             className="btn btn-secondary btn-sm"
@@ -345,7 +343,7 @@ export function DocumentsPage() {
                           disabled={loadingDetail}
                         >
                           <Eye size={14} />
-                          <span>Chunks</span>
+                          <span>Sections</span>
                         </button>
                         <button
                           type="button"
@@ -377,9 +375,9 @@ export function DocumentsPage() {
               {insights.answer_mode === "gemini" ? "AI Summary" : "Document Excerpts"}
             </span>
           </div>
-          <p style={{ marginTop: 0, whiteSpace: "pre-line", color: "#1e293b", fontSize: "0.9rem" }}>
-            {insights.summary}
-          </p>
+          <div style={{ marginBottom: "0.85rem" }}>
+            <MarkdownContent content={insights.summary} sanitize />
+          </div>
           <div style={{ display: "grid", gap: "0.65rem" }}>
             {insights.insights.map((ins, i) => (
               <div
@@ -392,12 +390,14 @@ export function DocumentsPage() {
                 }}
               >
                 <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem" }}>
-                  <strong>{ins.title}</strong>
-                  <span className="badge badge-slate">{ins.category}</span>
+                  <strong>{sanitizeUserFacingText(ins.title)}</strong>
+                  <span className="badge badge-slate">{sanitizeUserFacingText(ins.category)}</span>
                 </div>
-                <p style={{ margin: "0.3rem 0", fontSize: "0.87rem" }}>{ins.insight}</p>
+                <p style={{ margin: "0.3rem 0", fontSize: "0.87rem" }}>
+                  {sanitizeUserFacingText(ins.insight)}
+                </p>
                 <div style={{ fontSize: "0.82rem", color: "#2563eb" }}>
-                  Recommendation: {ins.recommendation}
+                  Recommendation: {sanitizeUserFacingText(ins.recommendation)}
                 </div>
               </div>
             ))}
@@ -489,33 +489,21 @@ export function DocumentsPage() {
         </form>
 
         {searchResults && (
-          <div style={{ display: "grid", gap: "0.55rem", marginBottom: "1rem" }}>
-            <h5 style={{ margin: 0, fontSize: "0.86rem" }}>
-              Matching Document Excerpts ({searchResults.results.length})
-            </h5>
+          <div style={{ marginBottom: "1rem" }}>
             {searchResults.results.length === 0 ? (
               <p style={{ margin: 0, color: "#64748b", fontSize: "0.85rem" }}>
                 No matching excerpts found in the selected scope.
               </p>
             ) : (
-              searchResults.results.map((ch) => (
-                <div
-                  key={`raw-${ch.chunk_id}`}
-                  style={{
-                    border: "1px solid #e2e8f0",
-                    borderRadius: "8px",
-                    padding: "0.65rem 0.85rem",
-                    fontSize: "0.84rem",
-                  }}
-                >
-                  <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.25rem", flexWrap: "wrap" }}>
-                    <span className="badge badge-blue">
-                      [{ch.filename}, p.{ch.page_number}]
-                    </span>
-                  </div>
-                  <div style={{ color: "#334155" }}>{ch.text}</div>
-                </div>
-              ))
+              <ExpandableSources
+                sources={searchResults.results.map((ch) => ({
+                  ...ch,
+                  excerpt: ch.text,
+                  fullText: ch.text,
+                }))}
+                title="Matching Document Excerpts"
+                subtitle="Uploaded baseline documents"
+              />
             )}
           </div>
         )}
@@ -523,57 +511,50 @@ export function DocumentsPage() {
         {qaResult && (
           <div style={{ display: "grid", gap: "0.9rem" }}>
             <div style={{ background: "#f8fafc", border: "1px solid #e2e8f0", borderRadius: "8px", padding: "1rem" }}>
-              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.5rem" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.5rem" }}>
                 <strong style={{ fontSize: "0.9rem" }}>Answer</strong>
-                <span className="badge badge-blue">
-                  {qaResult.answer_mode === "gemini" ? `AI (${geminiModel})` : "Document Excerpts"}
-                </span>
+                {qaResult.answer_mode !== "gemini" && (
+                  <span className="badge badge-blue">Document Excerpts</span>
+                )}
               </div>
-              <div style={{ whiteSpace: "pre-line", fontSize: "0.9rem", color: "#0f172a" }}>
-                {qaResult.answer}
-              </div>
+              <MarkdownContent content={qaResult.answer} sanitize />
             </div>
 
-            {qaResult.citations.length > 0 && (
-              <div>
-                <h5 style={{ margin: "0 0 0.5rem", fontSize: "0.86rem" }}>
-                  Page-Level Citations ({qaResult.citations.length})
-                </h5>
-                <div style={{ display: "grid", gap: "0.5rem" }}>
-                  {qaResult.retrieved_chunks.map((ch) => (
-                    <div
-                      key={ch.chunk_id}
-                      style={{
-                        border: "1px solid #e2e8f0",
-                        borderRadius: "8px",
-                        padding: "0.65rem 0.85rem",
-                        fontSize: "0.84rem",
-                      }}
-                    >
-                      <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.25rem", flexWrap: "wrap" }}>
-                        <span className="badge badge-blue">
-                          [{ch.filename}, p.{ch.page_number}]
-                        </span>
-                      </div>
-                      <div style={{ color: "#334155" }}>{ch.text}</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
+            {qaResult.citations.length > 0 && (() => {
+              const chunkMap = new Map(
+                (qaResult.retrieved_chunks || []).map((ch) => [ch.chunk_id, ch])
+              );
+              const mergedSources = qaResult.citations.map((cit) => {
+                const ch = chunkMap.get(cit.chunk_id);
+                return {
+                  chunk_id: cit.chunk_id,
+                  filename: ch?.filename || cit.filename,
+                  page_number: ch?.page_number ?? cit.page_number,
+                  excerpt: cit.excerpt || ch?.text || "",
+                  fullText: ch?.text || cit.excerpt || "",
+                };
+              });
+              return (
+                <ExpandableSources
+                  sources={mergedSources}
+                  title="Sources"
+                  subtitle="Uploaded baseline documents"
+                />
+              );
+            })()}
           </div>
         )}
       </div>
 
       <Modal
         open={Boolean(detailDoc)}
-        title={detailDoc ? `Extracted Chunks — ${detailDoc.filename}` : "Document Chunks"}
+        title={detailDoc ? `Document Sections — ${detailDoc.filename}` : "Document Sections"}
         onClose={() => setDetailDoc(null)}
       >
         {detailDoc && (
           <div style={{ display: "grid", gap: "0.65rem" }}>
             <div style={{ fontSize: "0.82rem", color: "#64748b" }}>
-              Pages: {detailDoc.page_count} · Chunks: {detailDoc.chunk_count} · SHA-256:{" "}
+              Pages: {detailDoc.page_count} · Sections: {detailDoc.chunk_count} · Fingerprint:{" "}
               <code>{detailDoc.sha256.slice(0, 14)}...</code>
             </div>
             {detailDoc.chunks_preview.map((ch) => (
@@ -587,7 +568,7 @@ export function DocumentsPage() {
                 }}
               >
                 <div style={{ fontWeight: 600, marginBottom: "0.25rem", color: "#2563eb" }}>
-                  Page {ch.page_number} · Chunk #{ch.chunk_index} ({ch.char_count} chars)
+                  Page {ch.page_number} · Section #{ch.chunk_index + 1} ({ch.char_count} chars)
                 </div>
                 <div style={{ color: "#334155" }}>{ch.text}</div>
               </div>

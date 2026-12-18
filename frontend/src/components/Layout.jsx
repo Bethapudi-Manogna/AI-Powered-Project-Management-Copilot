@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   AlertTriangle,
@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { useAuth } from "../context/AuthContext.jsx";
+import { getPreferences, PREFS_EVENT } from "../utils/preferences.js";
 
 const NAV_ITEMS = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -32,7 +33,17 @@ export function Layout() {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [compactTables, setCompactTables] = useState(() => getPreferences().compactTables);
   const location = useLocation();
+
+  useEffect(() => {
+    const syncPrefs = (event) => {
+      const next = event?.detail || getPreferences();
+      setCompactTables(Boolean(next.compactTables));
+    };
+    window.addEventListener(PREFS_EVENT, syncPrefs);
+    return () => window.removeEventListener(PREFS_EVENT, syncPrefs);
+  }, []);
 
   const currentNav = NAV_ITEMS.find((item) => location.pathname.startsWith(item.to));
 
@@ -46,7 +57,7 @@ export function Layout() {
   };
 
   return (
-    <div className="app-shell">
+    <div className={`app-shell ${compactTables ? "compact-tables" : ""}`}>
       <div
         className={`sidebar-overlay ${sidebarOpen ? "open" : ""}`}
         onClick={() => setSidebarOpen(false)}

@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { Layout } from "./components/Layout.jsx";
@@ -11,9 +12,20 @@ import { ReportsPage } from "./pages/ReportsPage.jsx";
 import { RiskAnalysisPage } from "./pages/RiskAnalysisPage.jsx";
 import { SettingsPage } from "./pages/SettingsPage.jsx";
 import { TasksPage } from "./pages/TasksPage.jsx";
+import { getPreferences, PREFS_EVENT } from "./utils/preferences.js";
 
 function ProtectedRoutes() {
   const { user, loading } = useAuth();
+  const [defaultRoute, setDefaultRoute] = useState(() => getPreferences().defaultRoute);
+
+  useEffect(() => {
+    const syncPrefs = (event) => {
+      const next = event?.detail || getPreferences();
+      setDefaultRoute(next.defaultRoute || "/dashboard");
+    };
+    window.addEventListener(PREFS_EVENT, syncPrefs);
+    return () => window.removeEventListener(PREFS_EVENT, syncPrefs);
+  }, []);
 
   if (loading) {
     return (
@@ -31,7 +43,7 @@ function ProtectedRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/" element={<Navigate to={defaultRoute} replace />} />
         <Route path="/dashboard" element={<DashboardPage />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/tasks" element={<TasksPage />} />
@@ -40,7 +52,7 @@ function ProtectedRoutes() {
         <Route path="/risk-analysis" element={<RiskAnalysisPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/settings" element={<SettingsPage />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="*" element={<Navigate to={defaultRoute} replace />} />
       </Route>
     </Routes>
   );

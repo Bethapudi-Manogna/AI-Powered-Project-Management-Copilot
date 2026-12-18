@@ -1,7 +1,7 @@
 # Project Status Checkpoint — AI-Powered Project Management Copilot
 
-**Last Updated:** `2026-12-16T15:52:00+05:30`  
-**Current Phase:** **Frontend UI Cleanup Complete & Verified (`9` vitest passing, `vite build` clean) · Backend, ML Models & Research Artifacts Unmodified**  
+**Last Updated:** `2026-12-18T14:44:00+05:30`  
+**Current Phase:** **Stage 2 Frontend UI Refinement Complete & Verified (`10` vitest passing, `vite build` clean on `Feature`) · Backend, ML Models & Research Artifacts Unmodified**  
 **Workspace Root:** `/Users/manogna/Desktop/Project-Management-Copilot`
 
 ---
@@ -55,3 +55,11 @@ All Phase 7 and Pre-Phase-8 requirements (items 1–7) are **complete and verifi
     - `RiskAnalysisPage.jsx` & `ReportsPage.jsx`: Renamed Risk Analysis heading; removed JOSSE statistics, model algorithm names, and Phase 5/7/9 research benchmark sections from the standard user UI (`Research Benchmark` tab gated via `?research=1`), keeping a concise advisory effort-overrun disclaimer alongside probabilities, risk factors, What-If simulation, charts, Gantt timeline, and PDF/CSV/JSON exports.
     - `SettingsPage.jsx`: Kept authenticated account info visible and placed backend/MongoDB/Gemini connectivity diagnostics behind a collapsible `"System Status"` toggle.
     - **Verification:** `App.test.jsx` updated and verified (`9/9` vitest tests passing across Dashboard, Sidebar, Tasks, Documents, AI Copilot, Risk Analysis, Reports, Settings, and Auth; `vite build` succeeded cleanly in `3.33s`).
+  - **Stage 2 Frontend UI Refinement (`Feature` branch):**
+    - `MarkdownContent.jsx` & `textSanitizer.js`: Added `react-markdown` + `remark-gfm` rendering for headings, bold text, lists, and pipe tables, plus user-facing sanitization shielding standard responses from internal model names (`LogisticRegression v2`), training datasets (`JOSSE`), and pipeline jargon (`SHAP`, `BM25`, `ChromaDB`, `RRF`).
+    - `ExpandableSources.jsx`: Reusable citation/sources component presenting compact expandable citation pills in Copilot (`Sources · Uploaded baseline documents`) and structured source cards in Documents showing filename, page number, short excerpt, and expandable full text.
+    - `CopilotPage.jsx`: Rendered responses with `MarkdownContent`, removed redundant `"AI Response"` labels, added `Live Data` vs `Uploaded baseline documents` distinction, and used `ExpandableSources`.
+    - `DocumentsPage.jsx`: Renamed `"Upload Document"`, `"Project Documents ({count})"`, and `"Sources ({count})"`; preserved PDF indexing, retrieval controls, citations, and `"Advanced Options"` (`Search Chunks`).
+    - `RiskAnalysisPage.jsx` & `ReportsPage.jsx`: Simplified Risk Analysis labels and advisory notes; renamed Reports heading to `"Project Reports"`, simplified KPI/chart titles, moved prediction limitations behind `"About Estimates"`, moved JSON export into `"More Export Options"`, and harmonized open-task vs all-task population handling (`14` open tasks vs `15` total when `1` completed task exists, derived from `gantt_timeline` on the frontend with optional `"Open"` / `"All"` toggle).
+    - `SettingsPage.jsx`, `preferences.js`, `App.jsx`, `Layout.jsx`: Redesigned Settings into `My Profile`, `Account & Security`, `Preferences` (persisted `localStorage` start page & compact tables), `Service Availability` (non-technical live `/health` status), and collapsed `Advanced System Information` (`FastAPI`, `MongoDB Atlas`, `Gemini`, versions). Preserved read-only profile fields (`PATCH /auth/me` & password-change endpoints remain absent in `backend/app/auth/router.py`).
+    - **Verification:** `10/10` Vitest tests passing (covering Auth + all 8 pages, GFM Markdown, expandable citations, 14/15 population consistency, and Settings sections) and `vite build` succeeded cleanly in `3.87s`.

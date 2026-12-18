@@ -1,13 +1,16 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ChevronDown,
   Download,
   FileBarChart2,
   FileSpreadsheet,
   FileText,
   Info,
   Loader2,
+  MoreHorizontal,
   RefreshCw,
+  X,
 } from "lucide-react";
 import {
   Bar,
@@ -33,6 +36,8 @@ const RISK_COLORS = {
   Critical: "#dc2626",
 };
 
+const RISK_LEVELS = ["Low", "Medium", "High", "Critical"];
+
 export function ReportsPage() {
   const { addToast } = useToast();
   const [projects, setProjects] = useState([]);
@@ -40,7 +45,29 @@ export function ReportsPage() {
   const [overview, setOverview] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState("");
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const [showLimitationsInfo, setShowLimitationsInfo] = useState(false);
+  const [riskPopulation, setRiskPopulation] = useState("open");
   const [error, setError] = useState("");
+  const exportMenuRef = useRef(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return undefined;
+    const handleOutside = (event) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(event.target)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const handleKey = (event) => {
+      if (event.key === "Escape") setExportMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("mousedown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+    };
+  }, [exportMenuOpen]);
 
   const loadAnalytics = useCallback(async (projectId = "") => {
     setLoading(true);
@@ -109,6 +136,41 @@ export function ReportsPage() {
   }
 
   const kpis = overview?.kpis;
+  const ganttList = overview?.gantt_timeline || [];
+  const hasFullTaskPopulation = Boolean(
+    kpis && kpis.total_tasks > 0 && ganttList.length === kpis.total_tasks
+  );
+  const openTasksList = hasFullTaskPopulation
+    ? ganttList.filter((t) => t.status !== "completed")
+    : [];
+  const activeRiskPopulation =
+    hasFullTaskPopulation && riskPopulation === "open" ? "open" : "all";
+
+  const riskChartData = (() => {
+    if (!overview) return [];
+    if (activeRiskPopulation === "open") {
+      const counts = { Low: 0, Medium: 0, High: 0, Critical: 0 };
+      openTasksList.forEach((t) => {
+        if (counts[t.risk_level] !== undefined) {
+          counts[t.risk_level] += 1;
+        }
+      });
+      return RISK_LEVELS.map((label) => ({ label, count: counts[label] })).filter(
+        (r) => r.count > 0
+      );
+    }
+    return (overview.risk_distribution || []).filter((r) => r.count > 0);
+  })();
+
+  const riskDistributionSubtitle = (() => {
+    if (!kpis || kpis.total_tasks === 0) return "";
+    if (activeRiskPopulation === "open") {
+      return kpis.completed_tasks > 0
+        ? `Open tasks (${openTasksList.length}) · ${kpis.completed_tasks} completed excluded`
+        : `Open tasks (${openTasksList.length})`;
+    }
+    return `All tasks (${kpis.total_tasks})`;
+  })();
 
   return (
     <div style={{ display: "grid", gap: "1rem" }}>
@@ -116,10 +178,10 @@ export function ReportsPage() {
         <div>
           <h3 className="card-title" style={{ fontSize: "1.18rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
             <FileBarChart2 size={20} color="#2563eb" />
-            Project Analytics, Gantt Timeline &amp; Reports
+            Project Reports
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Project progress, team workload, overdue tasks, risk breakdown, and PDF/CSV/JSON exports
+            Progress summaries, team workload, risk distribution, timeline, and report exports
           </span>
         </div>
 
@@ -131,13 +193,24 @@ export function ReportsPage() {
             value={selectedProject}
             onChange={(e) => setSelectedProject(e.target.value)}
           >
-            <option value="">All Projects Portfolio</option>
+            <option value="">All Projects</option>
             {projects.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
             ))}
           </select>
+
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            aria-expanded={showLimitationsInfo}
+            aria-label="Prediction limitations and methodology information"
+            onClick={() => setShowLimitationsInfo((prev) => !prev)}
+          >
+            <Info size={14} />
+            <span>About Estimates</span>
+          </button>
 
           <button
             type="button"
@@ -169,26 +242,65 @@ export function ReportsPage() {
             <span>{exporting === "pdf" ? "Generating PDF..." : "Export PDF"}</span>
           </button>
 
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={handleExportJson}
-            disabled={!overview}
-          >
-            <Download size={14} />
-            <span>JSON</span>
-          </button>
+          <div className="menu-dropdown-wrap" ref={exportMenuRef}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              aria-haspopup="menu"
+              aria-expanded={exportMenuOpen}
+              onClick={() => setExportMenuOpen((prev) => !prev)}
+              disabled={!overview}
+            >
+              <MoreHorizontal size={14} />
+              <span>More Export Options</span>
+              <ChevronDown size={13} />
+            </button>
+            {exportMenuOpen && (
+              <div className="menu-dropdown" role="menu" aria-label="Additional export formats">
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="menu-dropdown-item"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    handleExportJson();
+                  }}
+                >
+                  <Download size={14} />
+                  <span>Export JSON Data</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
-      {overview && (
-        <div className="alert alert-info" style={{ marginBottom: 0 }}>
-          <Info size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
-          <span>
-            <strong>Prediction Limitations Note:</strong> Effort-overrun risk estimates are
-            advisory indicators based on historical patterns and are distinct from calendar
-            deadlines.
-          </span>
+      {showLimitationsInfo && (
+        <div
+          className="alert alert-info"
+          role="region"
+          aria-label="Prediction limitations and scope details"
+          style={{ marginBottom: 0, justifyContent: "space-between", alignItems: "flex-start" }}
+        >
+          <div style={{ display: "flex", gap: "0.55rem", alignItems: "flex-start" }}>
+            <Info size={18} style={{ flexShrink: 0, marginTop: "2px" }} />
+            <div style={{ fontSize: "0.86rem", lineHeight: 1.5 }}>
+              <strong>How Risk Estimates Work:</strong> Task risk ratings estimate effort-overrun
+              likelihood (whether work may exceed planned hours) separately from calendar deadlines.
+              These scores are advisory planning aids based on historical project patterns and are
+              not guaranteed delivery outcomes. Open-task counts exclude completed tasks so team
+              attention stays on active work.
+            </div>
+          </div>
+          <button
+            type="button"
+            className="btn btn-sm"
+            style={{ background: "transparent", padding: "0.2rem", color: "#1e40af" }}
+            aria-label="Close estimate details"
+            onClick={() => setShowLimitationsInfo(false)}
+          >
+            <X size={15} />
+          </button>
         </div>
       )}
 
@@ -203,17 +315,17 @@ export function ReportsPage() {
         <>
           <div className="kpi-grid" style={{ marginBottom: 0 }}>
             <div className="kpi-card">
-              <div className="kpi-top">Projects / Active</div>
+              <div className="kpi-top">Active Projects</div>
               <div className="kpi-value">
-                {kpis.total_projects} / {kpis.active_projects}
+                {kpis.active_projects} / {kpis.total_projects}
               </div>
-              <div className="kpi-sub">Total Planned Effort: {kpis.total_planned_hours}h</div>
+              <div className="kpi-sub">Planned Effort: {kpis.total_planned_hours}h</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-top">Completion Rate</div>
+              <div className="kpi-top">Task Completion</div>
               <div className="kpi-value">{kpis.completion_rate}%</div>
               <div className="kpi-sub">
-                {kpis.completed_tasks}/{kpis.total_tasks} tasks completed
+                {kpis.completed_tasks} of {kpis.total_tasks} completed
               </div>
             </div>
             <div className="kpi-card">
@@ -222,7 +334,7 @@ export function ReportsPage() {
               <div className="kpi-sub">{kpis.blocked_tasks} blocked tasks</div>
             </div>
             <div className="kpi-card">
-              <div className="kpi-top">Calendar Overdue</div>
+              <div className="kpi-top">Overdue Tasks</div>
               <div
                 className="kpi-value"
                 style={{ color: kpis.overdue_tasks > 0 ? "#b91c1c" : "#15803d" }}
@@ -237,7 +349,7 @@ export function ReportsPage() {
           <div className="charts-grid" style={{ marginBottom: 0 }}>
             <div className="card">
               <h4 className="card-title" style={{ marginBottom: "0.75rem" }}>
-                Assignee Workload (Planned Hours &amp; Open Tasks)
+                Team Workload
               </h4>
               {overview.workload_by_assignee.length === 0 ? (
                 <p style={{ color: "#64748b", margin: 0 }}>No task workload data yet.</p>
@@ -259,17 +371,42 @@ export function ReportsPage() {
             </div>
 
             <div className="card">
-              <h4 className="card-title" style={{ marginBottom: "0.75rem" }}>
-                Effort-Overrun Risk Distribution
-              </h4>
-              {kpis.total_tasks === 0 ? (
-                <p style={{ color: "#64748b", margin: 0 }}>Add tasks to compute risk distribution.</p>
+              <div className="card-header" style={{ marginBottom: "0.75rem" }}>
+                <div>
+                  <h4 className="card-title">Task Risk Distribution</h4>
+                  {riskDistributionSubtitle && (
+                    <span style={{ fontSize: "0.78rem", color: "#64748b" }}>
+                      {riskDistributionSubtitle}
+                    </span>
+                  )}
+                </div>
+                {hasFullTaskPopulation && kpis.completed_tasks > 0 && (
+                  <div style={{ display: "flex", gap: "0.3rem" }}>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${activeRiskPopulation === "open" ? "btn-primary" : "btn-secondary"}`}
+                      onClick={() => setRiskPopulation("open")}
+                    >
+                      Open ({openTasksList.length})
+                    </button>
+                    <button
+                      type="button"
+                      className={`btn btn-sm ${activeRiskPopulation === "all" ? "btn-primary" : "btn-secondary"}`}
+                      onClick={() => setRiskPopulation("all")}
+                    >
+                      All ({kpis.total_tasks})
+                    </button>
+                  </div>
+                )}
+              </div>
+              {riskChartData.length === 0 ? (
+                <p style={{ color: "#64748b", margin: 0 }}>No tasks in the selected risk scope.</p>
               ) : (
                 <div style={{ width: "100%", height: 250 }}>
                   <ResponsiveContainer>
                     <PieChart>
                       <Pie
-                        data={overview.risk_distribution.filter((r) => r.count > 0)}
+                        data={riskChartData}
                         dataKey="count"
                         nameKey="label"
                         cx="50%"
@@ -277,11 +414,9 @@ export function ReportsPage() {
                         outerRadius={82}
                         label={({ label, count }) => `${label}: ${count}`}
                       >
-                        {overview.risk_distribution
-                          .filter((r) => r.count > 0)
-                          .map((entry) => (
-                            <Cell key={entry.label} fill={RISK_COLORS[entry.label] || "#64748b"} />
-                          ))}
+                        {riskChartData.map((entry) => (
+                          <Cell key={entry.label} fill={RISK_COLORS[entry.label] || "#64748b"} />
+                        ))}
                       </Pie>
                       <Tooltip />
                     </PieChart>
@@ -292,7 +427,7 @@ export function ReportsPage() {
 
             <div className="card">
               <h4 className="card-title" style={{ marginBottom: "0.75rem" }}>
-                Overdue vs. On-Track Tasks by Priority
+                Schedule Health by Priority
               </h4>
               {kpis.total_tasks === 0 ? (
                 <p style={{ color: "#64748b", margin: 0 }}>No task schedule data yet.</p>
@@ -317,7 +452,7 @@ export function ReportsPage() {
           {/* Gantt Timeline */}
           <div className="card">
             <h4 className="card-title" style={{ marginBottom: "0.75rem" }}>
-              Project Timeline &amp; Gantt Visualization
+              Project Timeline
             </h4>
             <GanttChart tasks={overview.gantt_timeline} />
           </div>

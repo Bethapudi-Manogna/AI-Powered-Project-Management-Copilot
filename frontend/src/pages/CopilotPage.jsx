@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bot, ChevronDown, ChevronUp, Lightbulb, Loader2, RotateCcw, Send, SlidersHorizontal, Sparkles, Trash2 } from "lucide-react";
 import { chatApi, projectsApi } from "../api/client.js";
+import { ExpandableSources } from "../components/ExpandableSources.jsx";
+import { MarkdownContent } from "../components/MarkdownContent.jsx";
 import { useToast } from "../context/ToastContext.jsx";
+import { cleanRecommendationRationale, sanitizeUserFacingText } from "../utils/textSanitizer.js";
 
 function createSessionId() {
   return Math.random().toString(36).slice(2, 14);
@@ -112,7 +115,7 @@ export function CopilotPage() {
             AI Project Assistant
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Ask questions about your project progress, risks, recommendations, and uploaded documents
+            Combines live project tasks and schedules with your uploaded baseline documents
           </span>
         </div>
 
@@ -201,7 +204,10 @@ export function CopilotPage() {
       {latestSnapshot && (
         <div className="kpi-grid" style={{ marginBottom: 0 }}>
           <div className="kpi-card">
-            <div className="kpi-top">Project Progress</div>
+            <div className="kpi-top">
+              <span>Live Project Progress</span>
+              <span className="badge badge-green">Live Data</span>
+            </div>
             <div className="kpi-value" style={{ fontSize: "1.1rem" }}>
               {latestSnapshot.dashboard.completed_tasks}/{latestSnapshot.dashboard.total_tasks} tasks done
             </div>
@@ -211,12 +217,15 @@ export function CopilotPage() {
           </div>
           {latestSnapshot.ml && (
             <div className="kpi-card">
-              <div className="kpi-top">Risk Overview</div>
+              <div className="kpi-top">
+                <span>Effort-Overrun Risk</span>
+                <span className="badge badge-blue">Advisory</span>
+              </div>
               <div className="kpi-value" style={{ fontSize: "1.1rem" }}>
                 {latestSnapshot.ml.project_risk_level} ({(latestSnapshot.ml.project_risk_score * 100).toFixed(1)}%)
               </div>
               <div className="kpi-sub">
-                {latestSnapshot.ml.critical_risk_tasks} Critical · {latestSnapshot.ml.high_risk_tasks} High Risk
+                {latestSnapshot.ml.critical_risk_tasks} Critical · {latestSnapshot.ml.high_risk_tasks} High Risk open tasks
               </div>
             </div>
           )}
@@ -286,23 +295,23 @@ export function CopilotPage() {
                     fontSize: "0.9rem",
                   }}
                 >
-                  <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "0.35rem", gap: "0.5rem" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "0.45rem", gap: "0.5rem" }}>
                     <strong style={{ fontSize: "0.8rem", color: "#2563eb" }}>AI Assistant</strong>
-                    <span className="badge badge-slate">
-                      {turn.answer_mode === "gemini" ? "AI Response" : "Document Summary"}
-                    </span>
+                    {turn.answer_mode !== "gemini" && (
+                      <span className="badge badge-slate">Document Summary</span>
+                    )}
                   </div>
-                  <div style={{ whiteSpace: "pre-line", color: "#0f172a" }}>{turn.answer}</div>
+                  <MarkdownContent content={turn.answer} sanitize />
 
                   {turn.shap_highlights && turn.shap_highlights.length > 0 && (
-                    <div style={{ marginTop: "0.6rem", paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0" }}>
+                    <div style={{ marginTop: "0.65rem", paddingTop: "0.55rem", borderTop: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#475569", marginBottom: "0.25rem" }}>
-                        Key Risk Drivers
+                        Key Risk Drivers (Live Project Tasks)
                       </div>
                       {turn.shap_highlights.map((sh) => (
                         <div key={sh.task_title} style={{ fontSize: "0.8rem", color: "#334155" }}>
                           • <strong>{sh.task_title}</strong> ({(sh.effort_overrun_probability * 100).toFixed(1)}% {sh.risk_level}):{" "}
-                          {sh.top_drivers.join(", ")}
+                          {sh.top_drivers.map((d) => sanitizeUserFacingText(d)).join(", ")}
                         </div>
                       ))}
                     </div>
@@ -312,25 +321,23 @@ export function CopilotPage() {
                     <div style={{ marginTop: "0.55rem", paddingTop: "0.5rem", borderTop: "1px solid #e2e8f0" }}>
                       <div style={{ fontSize: "0.78rem", fontWeight: 600, color: "#b45309", marginBottom: "0.25rem", display: "flex", alignItems: "center", gap: "0.3rem" }}>
                         <Lightbulb size={13} />
-                        Corrective Recommendations
+                        Recommended Actions
                       </div>
                       {turn.recommendations.map((rec, idx) => (
                         <div key={`${rec.title}-${idx}`} style={{ fontSize: "0.8rem", color: "#334155" }}>
-                          • <strong>{rec.title}:</strong> {rec.action}
+                          • <strong>{sanitizeUserFacingText(rec.title)}:</strong>{" "}
+                          {cleanRecommendationRationale(rec.action)}
                         </div>
                       ))}
                     </div>
                   )}
 
-                  {turn.citations && turn.citations.length > 0 && (
-                    <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", marginTop: "0.6rem" }}>
-                      {turn.citations.map((cit) => (
-                        <span key={cit.chunk_id} className="badge badge-blue">
-                          {cit.citation_label}
-                        </span>
-                      ))}
-                    </div>
-                  )}
+                  <ExpandableSources
+                    sources={turn.citations}
+                    title="Sources"
+                    subtitle="Uploaded baseline documents"
+                    compact
+                  />
                 </div>
               </div>
             ))
