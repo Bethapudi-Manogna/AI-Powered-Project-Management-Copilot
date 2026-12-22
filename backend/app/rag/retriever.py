@@ -173,6 +173,12 @@ async def retrieve_chunks(
 
     semantic_hits: list[dict[str, Any]] = []
     if mode in {"semantic", "hybrid"}:
+        # Ensure ChromaDB index reflects persisted MongoDB chunks after ephemeral container restarts
+        await vector_store.sync_missing_from_db(
+            db,
+            owner_id=owner_id,
+            project_id=project_id,
+        )
         semantic_hits = vector_store.query(
             query_text=query,
             owner_id=owner_id,

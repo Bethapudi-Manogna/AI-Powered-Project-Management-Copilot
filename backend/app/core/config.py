@@ -1,9 +1,11 @@
 """Application configuration loaded from environment variables and .env."""
 
 from functools import lru_cache
+import json
 from pathlib import Path
+from typing import Any
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 ROOT_DIR = Path(__file__).resolve().parents[3]
@@ -30,6 +32,7 @@ class Settings(BaseSettings):
             "http://127.0.0.1:5173",
         ]
     )
+    CORS_ORIGIN_REGEX: str = ""
 
     JWT_SECRET_KEY: str = "replace-with-a-64-char-random-secret"
     JWT_ALGORITHM: str = "HS256"
@@ -39,6 +42,28 @@ class Settings(BaseSettings):
     MONGODB_DB_NAME: str = "pm_copilot"
 
     GEMINI_API_KEY: str = ""
+    CHROMA_PERSIST_DIR: str = ""
+
+    MAX_PDF_UPLOAD_MB: int = 15
+    MAX_CSV_UPLOAD_MB: int = 5
+    RATE_LIMIT_REQUESTS_PER_MINUTE: int = 120
+    RATE_LIMIT_AUTH_PER_MINUTE: int = 30
+
+    @field_validator("CORS_ORIGINS", mode="before")
+    @classmethod
+    def parse_cors_origins(cls, value: Any) -> list[str]:
+        """Support JSON arrays or comma-separated origin URLs from hosting env vars."""
+        if value is None or value == "":
+            return ["http://localhost:5173", "http://127.0.0.1:5173"]
+        if isinstance(value, str):
+            raw = value.strip()
+            if raw.startswith("["):
+                parsed = json.loads(raw)
+                return [str(item).strip().rstrip("/") for item in parsed if str(item).strip()]
+            return [part.strip().rstrip("/") for part in raw.split(",") if part.strip()]
+        if isinstance(value, (list, tuple, set)):
+            return [str(item).strip().rstrip("/") for item in value if str(item).strip()]
+        return list(value)
 
     def is_mongodb_configured(self) -> bool:
         """Return True if MONGODB_URI is set and does not contain template placeholders."""
@@ -60,5 +85,5 @@ class Settings(BaseSettings):
 
 @lru_cache
 def get_settings() -> Settings:
-    """Return a cached Settings instance."""
+    """Return cached Settings instance."""
     return Settings()

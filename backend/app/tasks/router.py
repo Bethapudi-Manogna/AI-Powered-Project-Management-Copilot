@@ -8,6 +8,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, 
 from fastapi.responses import PlainTextResponse
 
 from app.auth.dependencies import get_current_user
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.utils import get_owned_project, get_owned_task, utc_now, utc_today
 from app.tasks.csv_parser import CSV_TEMPLATE_CONTENT, parse_tasks_csv
@@ -161,6 +162,7 @@ async def upload_tasks_csv(
     ),
     file: UploadFile = File(...),
     current_user: dict[str, Any] = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
     db: Any = Depends(get_db),
 ) -> CSVUploadResponse:
     """Validate and batch-import tasks from a CSV file into a project."""
@@ -175,6 +177,12 @@ async def upload_tasks_csv(
         )
 
     raw_bytes = await file.read()
+    max_csv_bytes = settings.MAX_CSV_UPLOAD_MB * 1024 * 1024
+    if len(raw_bytes) > max_csv_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"CSV file exceeds the {settings.MAX_CSV_UPLOAD_MB} MB upload limit.",
+        )
     valid_tasks, errors, total_rows = parse_tasks_csv(raw_bytes)
 
     if errors and (not skip_invalid or len(valid_tasks) == 0):

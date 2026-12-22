@@ -6,6 +6,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile, status
 
 from app.auth.dependencies import get_current_user
+from app.core.config import Settings, get_settings
 from app.core.database import get_db
 from app.core.utils import get_owned_project, parse_object_id, utc_now
 from app.documents.parser import chunk_extracted_pages, tokenize_for_bm25, validate_and_extract_pdf
@@ -74,6 +75,7 @@ async def upload_pdf_document(
     project_id: str = Query(..., description="Project ID to attach this PDF document to."),
     file: UploadFile = File(...),
     current_user: dict[str, Any] = Depends(get_current_user),
+    settings: Settings = Depends(get_settings),
     db: Any = Depends(get_db),
     vector_store: VectorStoreManager = Depends(get_vector_store),
 ) -> DocumentResponse:
@@ -82,6 +84,12 @@ async def upload_pdf_document(
     project = await get_owned_project(db, project_id, owner_id)
 
     raw_bytes = await file.read()
+    max_pdf_bytes = settings.MAX_PDF_UPLOAD_MB * 1024 * 1024
+    if len(raw_bytes) > max_pdf_bytes:
+        raise HTTPException(
+            status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+            detail=f"PDF file exceeds the {settings.MAX_PDF_UPLOAD_MB} MB upload limit.",
+        )
     safe_filename = Path(file.filename or "document.pdf").name
 
     try:

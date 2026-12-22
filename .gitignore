@@ -30,8 +30,9 @@ backend/chroma_db/
 backend/uploads/
 *.log
 
-# Large local ML artifacts & private datasets (keep schemas/scripts tracked)
+# Large local ML artifacts & private datasets (track production v2 bundle only)
 backend/ml_artifacts/*.joblib
+!backend/ml_artifacts/effort_overrun_v2_bundle.joblib
 backend/ml_artifacts/*.pkl
 research/data/external/*.csv
 research/data/external/**/*.csv

@@ -2,6 +2,12 @@
 
 from contextlib import asynccontextmanager
 import logging
+import os
+
+os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+os.environ.setdefault("OPENBLAS_NUM_THREADS", "1")
+os.environ.setdefault("TOKENIZERS_PARALLELISM", "false")
 
 from fastapi import FastAPI, Request, status
 from fastapi.middleware.cors import CORSMiddleware
@@ -15,6 +21,7 @@ from app.chat.router import router as chat_router
 from app.core.config import get_settings
 from app.core.database import db_manager
 from app.core.logging import configure_logging
+from app.core.rate_limit import SlidingWindowRateLimiter
 from app.documents.router import router as documents_router
 from app.ml.router import router as ml_router
 from app.projects.router import router as projects_router
@@ -48,13 +55,30 @@ def create_app() -> FastAPI:
         lifespan=lifespan,
     )
 
+    cors_kwargs: dict[str, object] = {
+        "allow_origins": settings.CORS_ORIGINS,
+        "allow_credentials": True,
+        "allow_methods": ["*"],
+        "allow_headers": ["*"],
+    }
+    if settings.CORS_ORIGIN_REGEX.strip():
+        cors_kwargs["allow_origin_regex"] = settings.CORS_ORIGIN_REGEX.strip()
+
+    app.add_middleware(CORSMiddleware, **cors_kwargs)
     app.add_middleware(
-        CORSMiddleware,
-        allow_origins=settings.CORS_ORIGINS,
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        SlidingWindowRateLimiter,
+        general_limit_per_min=settings.RATE_LIMIT_REQUESTS_PER_MINUTE,
+        auth_limit_per_min=settings.RATE_LIMIT_AUTH_PER_MINUTE,
+        enabled=settings.ENVIRONMENT.lower() != "test",
     )
+
+    @app.middleware("http")
+    async def add_security_headers(request: Request, call_next):
+        response = await call_next(request)
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        return response
 
     @app.exception_handler(PyMongoError)
     async def pymongo_exception_handler(request: Request, exc: PyMongoError) -> JSONResponse:

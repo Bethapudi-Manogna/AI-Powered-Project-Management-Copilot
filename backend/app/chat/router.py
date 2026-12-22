@@ -166,21 +166,23 @@ async def chat_with_copilot(
     ]
     total_tasks = rollup["task_count"]
     completed = rollup["completed_tasks"]
+    open_tasks_count = total_tasks - completed
     blocked = rollup["blocked_tasks"]
     avg_progress = rollup["avg_progress"]
 
     dashboard_snapshot = {
         "project_count": len(projects_scope),
         "total_tasks": total_tasks,
+        "open_tasks": open_tasks_count,
         "completed_tasks": completed,
         "blocked_tasks": blocked,
         "overdue_tasks": len(overdue_titles),
         "avg_progress": avg_progress,
     }
     dashboard_ctx = (
-        f"Scope: {len(projects_scope)} project(s), {total_tasks} task(s), "
-        f"{completed} completed, {blocked} blocked, {len(overdue_titles)} overdue "
-        f"(avg progress {avg_progress}%)."
+        f"Live Workspace Scope: {len(projects_scope)} project(s), {open_tasks_count} open task(s), "
+        f"{completed} completed task(s) ({total_tasks} total), {blocked} blocked, "
+        f"{len(overdue_titles)} overdue (average progress {avg_progress}%)."
     )
     if overdue_titles:
         dashboard_ctx += f" Overdue tasks: {', '.join(overdue_titles[:5])}."
@@ -220,8 +222,9 @@ async def chat_with_copilot(
             "model_name": f"{predictor.model_name} (v2)",
         }
         ml_ctx = (
-            f"Effort-overrun risk tier: {proj_level} (score {proj_score*100:.1f}% via {predictor.model_name} v2; "
-            f"advisory only, distinct from calendar deadlines). {crit_c} Critical, {high_c} High open tasks."
+            f"Active Effort-Overrun Risk across open tasks: {proj_level} "
+            f"(composite score {proj_score*100:.1f}%; advisory planning indicator distinct "
+            f"from calendar overdue deadlines). {crit_c} Critical and {high_c} High risk open task(s)."
         )
 
         for p in open_preds[:3]:

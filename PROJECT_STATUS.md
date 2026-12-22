@@ -1,7 +1,7 @@
 # Project Status Checkpoint — AI-Powered Project Management Copilot
 
-**Last Updated:** `2026-12-18T14:44:00+05:30`  
-**Current Phase:** **Stage 2 Frontend UI Refinement Complete & Verified (`10` vitest passing, `vite build` clean on `Feature`) · Backend, ML Models & Research Artifacts Unmodified**  
+**Last Updated:** `2026-12-22T22:36:00+05:30`  
+**Current Phase:** **Stage 3 & Production Deployment Prep Complete & Verified (`24` pytest, `11` vitest, `vite build` clean) · Ready to Push `Feature` & Deploy Render/Vercel**  
 **Workspace Root:** `/Users/manogna/Desktop/Project-Management-Copilot`
 
 ---
@@ -63,3 +63,12 @@ All Phase 7 and Pre-Phase-8 requirements (items 1–7) are **complete and verifi
     - `RiskAnalysisPage.jsx` & `ReportsPage.jsx`: Simplified Risk Analysis labels and advisory notes; renamed Reports heading to `"Project Reports"`, simplified KPI/chart titles, moved prediction limitations behind `"About Estimates"`, moved JSON export into `"More Export Options"`, and harmonized open-task vs all-task population handling (`14` open tasks vs `15` total when `1` completed task exists, derived from `gantt_timeline` on the frontend with optional `"Open"` / `"All"` toggle).
     - `SettingsPage.jsx`, `preferences.js`, `App.jsx`, `Layout.jsx`: Redesigned Settings into `My Profile`, `Account & Security`, `Preferences` (persisted `localStorage` start page & compact tables), `Service Availability` (non-technical live `/health` status), and collapsed `Advanced System Information` (`FastAPI`, `MongoDB Atlas`, `Gemini`, versions). Preserved read-only profile fields (`PATCH /auth/me` & password-change endpoints remain absent in `backend/app/auth/router.py`).
     - **Verification:** `10/10` Vitest tests passing (covering Auth + all 8 pages, GFM Markdown, expandable citations, 14/15 population consistency, and Settings sections) and `vite build` succeeded cleanly in `3.87s`.
+  - **Stage 3 & Production Deployment Preparation (`Feature` branch):**
+    - **Backend Consistency (`analytics/`, `report_pdf.py`):** Added `open_tasks` KPI and `open_risk_distribution` (excluding completed tasks) while preserving `risk_distribution` for backward compatibility; aligned PDF & CSV reports (`task_scope` column + open-task risk breakdown).
+    - **Clean AI Prompts & Rationales (`chat/router.py`, `qa_service.py`, `recommendations.py`):** Removed internal model names, dataset names, `SHAP`/`log-odds`, and `.env` mentions from standard responses/rationales while preserving citations, effort-overrun vs calendar-overdue distinction, and live data vs baseline document separation.
+    - **Functional Settings (`auth/router.py`, `auth/schemas.py`, `SettingsPage.jsx`, `AuthContext.jsx`):** Implemented authenticated `PATCH /api/v1/auth/me` (profile name update preserving roles) and `POST /api/v1/auth/change-password` (current password check, Argon2 rehash, old JWT revocation, fresh token issuance); wired profile saving, password visibility toggles, confirmation validation, and real feedback banners into Settings.
+    - **Vercel & Render Deployment Hardening (`.gitignore`, `render.yaml`, `frontend/vercel.json`, `requirements-render.txt`, `.python-version`, `config.py`, `rate_limit.py`, `vector_store.py`, `retriever.py`, `DEPLOYMENT.md`):**
+      - Tracked 89 KB production `effort_overrun_v2_bundle.joblib` in Git while keeping datasets and `.env*` gitignored; scanned Git history confirming zero leaked real credentials.
+      - Added flexible comma/JSON `CORS_ORIGINS` parsing + `CORS_ORIGIN_REGEX`, HTTP `429` IP rate limiting, upload size guards (15 MB PDF / 5 MB CSV), security headers, environment-based `resolveApiBase` with Render cold-start retry, and MongoDB-backed ChromaDB auto-rehydration (`sync_missing_from_db`) so ephemeral container restarts restore semantic vectors without altering Hybrid RRF.
+      - **Memory Benchmark:** Measured single-worker peak RSS (`483.95 MB` after PDF upload + ChromaDB `all-MiniLM-L6-v2` ONNX query vs Render Free `512 MB` limit). Documented Render Free (`$0/mo`, `512 MB`, tight RAM + sleep/ephemeral disk) vs Standard (`$25/mo`, `2 GB RAM`) in `DEPLOYMENT.md`.
+    - **Verification:** `24/24` pytest passing (including `test_stage3_consistency_and_settings.py` & `test_deployment_readiness.py`), `11/11` vitest passing, and `vite build` succeeded in `4.86s`.

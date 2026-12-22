@@ -144,6 +144,7 @@ export function DashboardPage() {
               </div>
               <div className="kpi-value">{kpis.total_tasks}</div>
               <div className="kpi-sub">
+                {kpis.open_tasks ?? Math.max(0, kpis.total_tasks - kpis.completed_tasks)} open ·{" "}
                 {kpis.completed_tasks} completed ({kpis.completion_rate}%)
               </div>
             </div>

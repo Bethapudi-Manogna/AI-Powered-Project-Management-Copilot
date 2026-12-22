@@ -57,7 +57,7 @@ def generate_task_recommendations(
                             f"Split this {features_used['planned_hours']:.1f}h task into 2-4 sub-tasks "
                             "(<= 8-12h each) with intermediate verification checkpoints."
                         ),
-                        rationale=f"Planned effort increased overrun log-odds by +{contrib.shap_value:.3f} (SHAP).",
+                        rationale=f"Planned effort increased estimated overrun risk (factor impact +{contrib.shap_value:.3f}).",
                     )
                 )
             else:
@@ -67,7 +67,7 @@ def generate_task_recommendations(
                         severity="medium",
                         title="Validate effort estimate against historical baseline",
                         action="Review historical effort for similar tasks and reserve a 15-20% contingency buffer.",
-                        rationale=f"Planned effort contributed +{contrib.shap_value:.3f} to predicted overrun risk.",
+                        rationale=f"Planned effort contributed +{contrib.shap_value:.3f} to estimated overrun risk.",
                     )
                 )
 
@@ -82,7 +82,7 @@ def generate_task_recommendations(
                         f"Verify completion dates for all {int(val)} linked dependencies and "
                         "decouple parallelizable subtasks where possible."
                     ),
-                    rationale=f"Dependency count ({int(val)}) increased overrun risk by +{contrib.shap_value:.3f} (SHAP).",
+                    rationale=f"Dependency count ({int(val)}) increased estimated overrun risk (factor impact +{contrib.shap_value:.3f}).",
                 )
             )
 
@@ -94,7 +94,7 @@ def generate_task_recommendations(
                     severity="high",
                     title="Protect high-priority critical path",
                     action="Assign senior review early and shield the assignee from concurrent low-priority work.",
-                    rationale=f"Priority level ({int(val)}/4) contributed +{contrib.shap_value:.3f} to risk.",
+                    rationale=f"Priority level ({int(val)}/4) contributed +{contrib.shap_value:.3f} to estimated overrun risk.",
                 )
             )
 
@@ -107,7 +107,7 @@ def generate_task_recommendations(
                         severity="medium",
                         title="Add explicit acceptance criteria",
                         action="Expand the task description with clear inputs, edge cases, and definition of done.",
-                        rationale=f"Sparse task specification increased risk by +{contrib.shap_value:.3f} (SHAP).",
+                        rationale=f"Sparse task specification increased estimated overrun risk (factor impact +{contrib.shap_value:.3f}).",
                     )
                 )
             else:
@@ -117,7 +117,7 @@ def generate_task_recommendations(
                         severity="medium",
                         title="Audit detailed requirements for hidden scope",
                         action="Review long specification text with stakeholders to trim non-essential requirements.",
-                        rationale=f"Description complexity increased predicted risk by +{contrib.shap_value:.3f} (SHAP).",
+                        rationale=f"Detailed task specification increased estimated risk (factor impact +{contrib.shap_value:.3f}).",
                     )
                 )
 
@@ -129,7 +129,7 @@ def generate_task_recommendations(
                     severity="high",
                     title="Assign a dedicated task owner",
                     action="Designate an explicit owner before sprint execution to avoid handoff delays.",
-                    rationale=f"Unassigned status increased overrun risk by +{contrib.shap_value:.3f} (SHAP).",
+                    rationale=f"Unassigned status increased estimated overrun risk (factor impact +{contrib.shap_value:.3f}).",
                 )
             )
 
@@ -141,7 +141,7 @@ def generate_task_recommendations(
                     severity="medium",
                     title="Run a time-boxed discovery spike for complex/ambiguous scope",
                     action="Clarify open questions and isolate investigative/migration unknowns before committing full build hours.",
-                    rationale=f"Task summary/description text cues increased overrun risk by +{contrib.shap_value:.3f} (SHAP).",
+                    rationale=f"Task title and description complexity cues increased estimated risk (factor impact +{contrib.shap_value:.3f}).",
                 )
             )
 
@@ -153,7 +153,7 @@ def generate_task_recommendations(
                     severity="high" if val >= 3 else "medium",
                     title="Rebalance concurrent sprint workload",
                     action="Limit parallel work-in-progress or redistribute tasks across team members with capacity.",
-                    rationale=f"Recent 30-day concurrent open load ({int(val)}) added +{contrib.shap_value:.3f} (SHAP).",
+                    rationale=f"Recent 30-day concurrent open workload ({int(val)}) added +{contrib.shap_value:.3f} to estimated risk.",
                 )
             )
 
@@ -165,7 +165,7 @@ def generate_task_recommendations(
                     severity="medium",
                     title="Task exceeds typical project baseline size",
                     action="Decompose relative to project average task size and schedule an early checkpoint.",
-                    rationale=f"Planned hours are {val:.1f}x the project historical baseline (+{contrib.shap_value:.3f} SHAP).",
+                    rationale=f"Planned hours are {val:.1f}x the project average task size (factor impact +{contrib.shap_value:.3f}).",
                 )
             )
 

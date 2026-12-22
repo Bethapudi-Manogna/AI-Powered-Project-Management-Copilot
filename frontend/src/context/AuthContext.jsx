@@ -69,8 +69,38 @@ export function AuthProvider({ children }) {
     }
   }, [addToast]);
 
+  const updateProfile = useCallback(
+    async (fullName) => {
+      const updated = await authApi.updateProfile({ full_name: fullName });
+      setUser(updated);
+      addToast("Profile updated successfully.", "success");
+      return updated;
+    },
+    [addToast]
+  );
+
+  const changePassword = useCallback(
+    async (currentPassword, newPassword) => {
+      const res = await authApi.changePassword({
+        current_password: currentPassword,
+        new_password: newPassword,
+      });
+      if (res?.access_token) {
+        setStoredToken(res.access_token);
+      }
+      if (res?.user) {
+        setUser(res.user);
+      }
+      addToast(res?.message || "Password updated successfully.", "success");
+      return res;
+    },
+    [addToast]
+  );
+
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider
+      value={{ user, loading, login, register, logout, updateProfile, changePassword }}
+    >
       {children}
     </AuthContext.Provider>
   );

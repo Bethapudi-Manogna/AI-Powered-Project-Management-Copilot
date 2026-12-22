@@ -213,6 +213,7 @@ async def get_dashboard_summary(
         total_projects=len(projects_for_scope),
         active_projects=sum(1 for p in projects_for_scope if p.get("status") == "active"),
         total_tasks=total_tasks,
+        open_tasks=total_tasks - completed_tasks,
         completed_tasks=completed_tasks,
         in_progress_tasks=status_counts["in_progress"],
         blocked_tasks=status_counts["blocked"],
@@ -246,6 +247,7 @@ def _build_overview_and_predictions(
     status_counts = {k: 0 for k in STATUS_ORDER}
     priority_counts = {k: 0 for k in PRIORITY_ORDER}
     risk_counts = {k: 0 for k in RISK_ORDER}
+    open_risk_counts = {k: 0 for k in RISK_ORDER}
     overdue_prio = {k: {"overdue": 0, "on_track": 0} for k in PRIORITY_ORDER}
     workload_map: dict[str, dict[str, Any]] = {}
     tasks_by_proj: dict[str, list[dict[str, Any]]] = {}
@@ -272,6 +274,8 @@ def _build_overview_and_predictions(
         status_counts[t_status] = status_counts.get(t_status, 0) + 1
         priority_counts[t_prio] = priority_counts.get(t_prio, 0) + 1
         risk_counts[pred.risk_level] = risk_counts.get(pred.risk_level, 0) + 1
+        if t_status != "completed":
+            open_risk_counts[pred.risk_level] = open_risk_counts.get(pred.risk_level, 0) + 1
 
         prog = int(t.get("progress", 0))
         hrs = float(t.get("planned_hours", 0.0) or 0.0)
@@ -353,7 +357,9 @@ def _build_overview_and_predictions(
         )
 
     gantt_items.sort(key=lambda g: (g.start_date, g.deadline))
-    pdf_task_rows.sort(key=lambda r: r["effort_overrun_probability"], reverse=True)
+    pdf_task_rows.sort(
+        key=lambda r: (r["status"] == "completed", -r["effort_overrun_probability"])
+    )
 
     workload_list = [
         WorkloadItem(
@@ -392,6 +398,7 @@ def _build_overview_and_predictions(
         total_projects=len(projects_scope),
         active_projects=sum(1 for p in projects_scope if p.get("status") == "active"),
         total_tasks=total_tasks,
+        open_tasks=total_tasks - completed_tasks,
         completed_tasks=completed_tasks,
         in_progress_tasks=status_counts["in_progress"],
         blocked_tasks=status_counts["blocked"],
@@ -407,6 +414,9 @@ def _build_overview_and_predictions(
         status_breakdown=[CountBreakdownItem(label=k, count=status_counts[k]) for k in STATUS_ORDER],
         priority_breakdown=[CountBreakdownItem(label=k, count=priority_counts[k]) for k in PRIORITY_ORDER],
         risk_distribution=[CountBreakdownItem(label=k, count=risk_counts[k]) for k in RISK_ORDER],
+        open_risk_distribution=[
+            CountBreakdownItem(label=k, count=open_risk_counts[k]) for k in RISK_ORDER
+        ],
         overdue_by_priority=[
             OverduePriorityItem(
                 priority=k,
@@ -470,6 +480,7 @@ async def export_project_report_csv(
         "project_name",
         "assignee",
         "status",
+        "task_scope",
         "priority",
         "deadline",
         "planned_hours",
@@ -484,7 +495,9 @@ async def export_project_report_csv(
     writer = csv.DictWriter(buffer, fieldnames=fieldnames)
     writer.writeheader()
     for row in pdf_rows:
-        writer.writerow(row)
+        csv_row = dict(row)
+        csv_row["task_scope"] = "completed" if row.get("status") == "completed" else "open"
+        writer.writerow(csv_row)
 
     buffer.seek(0)
     return StreamingResponse(

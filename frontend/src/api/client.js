@@ -1,4 +1,14 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "/api/v1";
+export function resolveApiBase(rawValue = import.meta.env.VITE_API_BASE_URL) {
+  const cleaned = String(rawValue || "").trim().replace(/\/+$/, "");
+  if (!cleaned) return "/api/v1";
+  if (cleaned === "/api/v1" || cleaned.endsWith("/api/v1")) return cleaned;
+  if (/^https?:\/\//i.test(cleaned)) {
+    return `${cleaned}/api/v1`;
+  }
+  return cleaned;
+}
+
+const API_BASE = resolveApiBase();
 const TOKEN_KEY = "pm_copilot_token";
 
 export function getStoredToken() {
@@ -22,6 +32,33 @@ export class ApiError extends Error {
   }
 }
 
+function isColdStartStatus(status) {
+  return status === 502 || status === 504;
+}
+
+function delay(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function fetchWithColdStartRetry(url, fetchOptions) {
+  const method = String(fetchOptions.method || "GET").toUpperCase();
+  const canRetry = method === "GET";
+  try {
+    const response = await fetch(url, fetchOptions);
+    if (canRetry && isColdStartStatus(response.status)) {
+      await delay(1500);
+      return await fetch(url, fetchOptions);
+    }
+    return response;
+  } catch (err) {
+    if (canRetry && import.meta.env.MODE !== "test") {
+      await delay(1500);
+      return await fetch(url, fetchOptions);
+    }
+    throw err;
+  }
+}
+
 async function apiRequest(path, options = {}) {
   const token = getStoredToken();
   const headers = new Headers(options.headers || {});
@@ -32,10 +69,19 @@ async function apiRequest(path, options = {}) {
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  let response;
+  try {
+    response = await fetchWithColdStartRetry(`${API_BASE}${path}`, {
+      ...options,
+      headers,
+    });
+  } catch {
+    throw new ApiError(
+      "Unable to reach the backend service. If using free-tier hosting, it may be waking up—please wait a few seconds and retry.",
+      0,
+      null
+    );
+  }
 
   const contentType = response.headers.get("content-type") || "";
   const data = contentType.includes("application/json")
@@ -43,7 +89,9 @@ async function apiRequest(path, options = {}) {
     : await response.text();
 
   if (!response.ok) {
-    let message = `Request failed (${response.status})`;
+    let message = isColdStartStatus(response.status)
+      ? "Backend service is starting up (cold start). Please retry in a few seconds."
+      : `Request failed (${response.status})`;
     if (data && typeof data === "object") {
       if (typeof data.detail === "string") {
         message = data.detail;
@@ -70,6 +118,10 @@ export const authApi = {
     apiRequest("/auth/login", { method: "POST", body: JSON.stringify(payload) }),
   logout: () => apiRequest("/auth/logout", { method: "POST" }),
   me: () => apiRequest("/auth/me"),
+  updateProfile: (payload) =>
+    apiRequest("/auth/me", { method: "PATCH", body: JSON.stringify(payload) }),
+  changePassword: (payload) =>
+    apiRequest("/auth/change-password", { method: "POST", body: JSON.stringify(payload) }),
 };
 
 export const projectsApi = {

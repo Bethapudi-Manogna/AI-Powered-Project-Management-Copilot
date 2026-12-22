@@ -87,20 +87,22 @@ def generate_grounded_answer(
     citations = chunks_to_citations(chunks)
     evidence_block = _format_evidence_block(chunks)
 
-    prompt = f"""You are an AI Project Management Copilot.
-Answer the user's question accurately and concisely using ONLY the verified project data, ML risk outputs, SHAP explanations, corrective recommendations, and retrieved PDF evidence below.
+    prompt = f"""You are an AI Project Management Assistant.
+Answer the user's question accurately, concisely, and in clear business Markdown (headings, bold text, bullet points, or compact tables where helpful) using ONLY the verified live project data, effort-overrun risk drivers, recommended actions, and uploaded baseline document excerpts below.
 Rules:
-1. For every claim supported by a PDF document, include an inline page-level citation in the exact format [<filename>, p.<page_number>].
-2. Distinguish clearly between ML Effort Overrun Risk (trained on Jira effort data, advisory only) and calendar deadline overdue status.
-3. Never invent numbers, deadlines, tasks, or page citations that are not present in the context.
-4. If the evidence does not contain the answer, state what is missing.
+1. For every claim supported by an uploaded document, include an inline citation in the exact format [<filename>, p.<page_number>].
+2. Clearly distinguish Live Project Data (current tasks, progress, overdue status, and active open-task risk) from Uploaded Baseline Documents (reference PDFs and charters).
+3. Distinguish Effort-Overrun Risk (advisory likelihood that work effort exceeds planned hours across open tasks) from Calendar Overdue Status (tasks past their due date).
+4. Do not mention internal algorithm names, training datasets, log-odds math, retrieval architecture terms, or environment configuration details.
+5. Never invent numbers, deadlines, tasks, or page citations that are not present in the context.
+6. If the evidence does not contain the answer, state clearly what is missing.
 
-{f"PROJECT DASHBOARD CONTEXT:\n{dashboard_context}\n" if dashboard_context else ""}
-{f"ML RISK CONTEXT:\n{ml_context}\n" if ml_context else ""}
-{f"SHAP EXPLANATIONS:\n{shap_context}\n" if shap_context else ""}
-{f"CORRECTIVE RECOMMENDATIONS:\n{recommendations_context}\n" if recommendations_context else ""}
+{f"LIVE PROJECT WORKSPACE SUMMARY:\n{dashboard_context}\n" if dashboard_context else ""}
+{f"EFFORT-OVERRUN RISK SUMMARY (OPEN TASKS):\n{ml_context}\n" if ml_context else ""}
+{f"KEY RISK DRIVERS:\n{shap_context}\n" if shap_context else ""}
+{f"RECOMMENDED ACTIONS:\n{recommendations_context}\n" if recommendations_context else ""}
 {f"RECENT CONVERSATION HISTORY:\n{conversation_context}\n" if conversation_context else ""}
-RETRIEVED DOCUMENT EVIDENCE:
+UPLOADED BASELINE DOCUMENT EXCERPTS:
 {evidence_block}
 
 USER QUESTION:
@@ -113,26 +115,26 @@ USER QUESTION:
 
     parts: list[str] = []
     if dashboard_context:
-        parts.append(f"**Project Snapshot:** {dashboard_context}")
+        parts.append(f"**Live Project Snapshot:** {dashboard_context}")
     if ml_context:
-        parts.append(f"**ML Effort-Overrun Summary:** {ml_context}")
+        parts.append(f"**Effort-Overrun Risk Summary (Open Tasks):** {ml_context}")
     if shap_context:
-        parts.append(f"**Top SHAP Drivers:** {shap_context}")
+        parts.append(f"**Key Risk Drivers:** {shap_context}")
     if recommendations_context:
-        parts.append(f"**Corrective Recommendations:** {recommendations_context}")
+        parts.append(f"**Recommended Actions:** {recommendations_context}")
 
     if chunks:
         top_snippets = "\n".join(
             f"- **[{c.filename}, p.{c.page_number}]:** {c.text[:260]}{'...' if len(c.text) > 260 else ''}"
             for c in chunks[:3]
         )
-        parts.append(f"**Top Document Evidence:**\n{top_snippets}")
+        parts.append(f"**Uploaded Baseline Document Excerpts:**\n{top_snippets}")
     else:
-        parts.append("No matching PDF passages were found for this query in the selected scope.")
+        parts.append("No matching uploaded document excerpts were found in the selected scope.")
 
     if not settings.is_gemini_configured():
         parts.append(
-            "_Note: GEMINI_API_KEY is not configured in `.env`, so grounded extractive evidence, SHAP drivers, and citations are shown instead of generative synthesis._"
+            "_Note: Generative AI synthesis is currently unavailable, so verified live project metrics, risk drivers, and cited document excerpts are shown directly._"
         )
 
     return "\n\n".join(parts), "extractive_evidence", citations
@@ -178,8 +180,8 @@ def build_project_insights(
         score_pct = float(ml_assessment.get("project_risk_score", 0.0)) * 100
         insights.append(
             EvidenceInsightItem(
-                title=f"ML Effort Overrun Risk: {risk_lvl}",
-                category="ML Risk & SHAP",
+                title=f"Effort-Overrun Risk: {risk_lvl}",
+                category="Effort-Overrun Risk",
                 severity="high" if risk_lvl in {"High", "Critical"} else "medium" if risk_lvl == "Medium" else "low",
                 insight=(
                     f"Composite effort-overrun score is {score_pct:.1f}% across open tasks "
@@ -188,7 +190,7 @@ def build_project_insights(
                 recommendation=(
                     ml_assessment["project_recommendations"][0]["action"]
                     if ml_assessment.get("project_recommendations")
-                    else "Review top SHAP-flagged tasks and decompose large estimates."
+                    else "Review top high-risk open tasks and decompose large estimates."
                 ),
                 citations=citations[:2],
             )

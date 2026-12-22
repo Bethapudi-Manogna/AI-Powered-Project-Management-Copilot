@@ -2,11 +2,16 @@ import { useCallback, useEffect, useState } from "react";
 import {
   Activity,
   AlertCircle,
+  CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
+  Loader2,
   Lock,
   LogOut,
   RefreshCw,
+  Save,
   Settings as SettingsIcon,
   Sliders,
   Sparkles,
@@ -22,10 +27,81 @@ import {
   VALID_DEFAULT_ROUTES,
 } from "../utils/preferences.js";
 
+function PasswordInputField({
+  id,
+  label,
+  value,
+  onChange,
+  visible,
+  onToggleVisible,
+  autoComplete,
+  minLength,
+}) {
+  return (
+    <div className="field" style={{ marginBottom: 0 }}>
+      <label htmlFor={id}>{label}</label>
+      <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+        <input
+          id={id}
+          className="input"
+          style={{ paddingRight: "2.4rem" }}
+          type={visible ? "text" : "password"}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          autoComplete={autoComplete}
+          minLength={minLength}
+          required
+        />
+        <button
+          type="button"
+          onClick={onToggleVisible}
+          aria-label={`${visible ? "Hide" : "Show"} ${label.toLowerCase()}`}
+          style={{
+            position: "absolute",
+            right: "0.45rem",
+            background: "transparent",
+            border: "none",
+            padding: "0.25rem",
+            cursor: "pointer",
+            color: "#64748b",
+            display: "inline-flex",
+            alignItems: "center",
+          }}
+        >
+          {visible ? <EyeOff size={16} /> : <Eye size={16} />}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function SettingsPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, updateProfile, changePassword } = useAuth();
   const { addToast } = useToast();
+
+  // Profile edit state
+  const [fullName, setFullName] = useState(user?.full_name || "");
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileFeedback, setProfileFeedback] = useState({ type: "", text: "" });
+
+  // Password change state
+  const [passwordForm, setPasswordForm] = useState({
+    currentPassword: "",
+    newPassword: "",
+    confirmPassword: "",
+  });
+  const [showPasswords, setShowPasswords] = useState({
+    current: false,
+    next: false,
+    confirm: false,
+  });
+  const [changingPassword, setChangingPassword] = useState(false);
+  const [passwordFeedback, setPasswordFeedback] = useState({ type: "", text: "" });
+
+  // Browser preferences
   const [prefs, setPrefs] = useState(() => getPreferences());
+
+  // Availability & collapsed diagnostics
   const [systemOpen, setSystemOpen] = useState(false);
   const [health, setHealth] = useState(null);
   const [healthError, setHealthError] = useState("");
@@ -34,6 +110,10 @@ export function SettingsPage() {
   const [geminiVerifyResult, setGeminiVerifyResult] = useState(null);
   const [geminiStatusInfo, setGeminiStatusInfo] = useState(null);
   const [signingOut, setSigningOut] = useState(false);
+
+  useEffect(() => {
+    setFullName(user?.full_name || "");
+  }, [user?.full_name]);
 
   const checkHealth = useCallback(async () => {
     setChecking(true);
@@ -59,6 +139,75 @@ export function SettingsPage() {
     if (!systemOpen || geminiStatusInfo) return;
     chatApi.geminiStatus().then(setGeminiStatusInfo).catch(() => null);
   }, [systemOpen, geminiStatusInfo]);
+
+  const handleSaveProfile = async (e) => {
+    e.preventDefault();
+    const cleaned = fullName.trim();
+    if (cleaned.length < 2) {
+      setProfileFeedback({
+        type: "error",
+        text: "Full name must be at least 2 characters.",
+      });
+      return;
+    }
+    setSavingProfile(true);
+    setProfileFeedback({ type: "", text: "" });
+    try {
+      const updated = await updateProfile(cleaned);
+      setFullName(updated.full_name);
+      setProfileFeedback({ type: "success", text: "Profile name saved." });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Failed to update profile.";
+      setProfileFeedback({ type: "error", text: msg });
+      addToast(msg, "error");
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleChangePassword = async (e) => {
+    e.preventDefault();
+    const { currentPassword, newPassword, confirmPassword } = passwordForm;
+    setPasswordFeedback({ type: "", text: "" });
+
+    if (newPassword.length < 8) {
+      setPasswordFeedback({
+        type: "error",
+        text: "New password must be at least 8 characters long.",
+      });
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPasswordFeedback({
+        type: "error",
+        text: "New password and confirmation do not match.",
+      });
+      return;
+    }
+    if (newPassword === currentPassword) {
+      setPasswordFeedback({
+        type: "error",
+        text: "New password must differ from your current password.",
+      });
+      return;
+    }
+
+    setChangingPassword(true);
+    try {
+      const res = await changePassword(currentPassword, newPassword);
+      setPasswordForm({ currentPassword: "", newPassword: "", confirmPassword: "" });
+      setPasswordFeedback({
+        type: "success",
+        text: res?.message || "Password updated and active session refreshed.",
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Password change failed.";
+      setPasswordFeedback({ type: "error", text: msg });
+      addToast(msg, "error");
+    } finally {
+      setChangingPassword(false);
+    }
+  };
 
   const handleVerifyGemini = async () => {
     setVerifyingGemini(true);
@@ -97,6 +246,7 @@ export function SettingsPage() {
   const mongo = health?.checks?.mongodb;
   const gemini = health?.checks?.gemini;
   const appUp = Boolean(!healthError && health?.status === "ok" && health?.checks?.api !== "down");
+  const profileUnchanged = fullName.trim() === (user?.full_name || "").trim();
   const formattedCreatedAt = user?.created_at
     ? new Date(user.created_at).toLocaleDateString(undefined, {
         year: "numeric",
@@ -114,7 +264,7 @@ export function SettingsPage() {
             Settings
           </h3>
           <span style={{ fontSize: "0.84rem", color: "#64748b" }}>
-            Manage your profile, security, display preferences, and workspace service availability
+            Manage your profile, password security, preferences, and workspace service availability
           </span>
         </div>
       </div>
@@ -126,29 +276,73 @@ export function SettingsPage() {
             <User size={18} color="#2563eb" />
             My Profile
           </h4>
-          <span className="badge badge-slate">Read-only</span>
         </div>
-        <div className="form-grid">
-          <div>
-            <div style={{ fontSize: "0.78rem", color: "#64748b" }}>Full Name</div>
-            <div style={{ fontWeight: 600 }}>{user?.full_name || "—"}</div>
+
+        <form onSubmit={handleSaveProfile} style={{ display: "grid", gap: "0.9rem" }}>
+          <div className="form-grid" style={{ alignItems: "end" }}>
+            <div className="field" style={{ marginBottom: 0 }}>
+              <label htmlFor="profile-full-name">Full Name</label>
+              <input
+                id="profile-full-name"
+                className="input"
+                type="text"
+                minLength={2}
+                maxLength={100}
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+              />
+            </div>
+
+            <div>
+              <div style={{ fontSize: "0.78rem", color: "#64748b", marginBottom: "0.2rem" }}>
+                Email Address
+              </div>
+              <div style={{ fontWeight: 600 }}>{user?.email || "—"}</div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: "0.78rem", color: "#64748b", marginBottom: "0.2rem" }}>
+                Account Role
+              </div>
+              <div style={{ fontWeight: 600, textTransform: "capitalize" }}>
+                {user?.role || "—"}
+              </div>
+            </div>
+
+            <div>
+              <div style={{ fontSize: "0.78rem", color: "#64748b", marginBottom: "0.2rem" }}>
+                Member Since
+              </div>
+              <div style={{ fontWeight: 600 }}>{formattedCreatedAt}</div>
+            </div>
           </div>
-          <div>
-            <div style={{ fontSize: "0.78rem", color: "#64748b" }}>Email Address</div>
-            <div style={{ fontWeight: 600 }}>{user?.email || "—"}</div>
+
+          {profileFeedback.text && (
+            <div
+              className={`alert ${profileFeedback.type === "error" ? "alert-error" : "alert-info"}`}
+              role={profileFeedback.type === "error" ? "alert" : "status"}
+              style={{ marginBottom: 0 }}
+            >
+              {profileFeedback.type === "error" ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
+              <span>{profileFeedback.text}</span>
+            </div>
+          )}
+
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", flexWrap: "wrap" }}>
+            <span style={{ fontSize: "0.8rem", color: "#64748b" }}>
+              Email address and workspace authorization role are managed by your account record.
+            </span>
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={savingProfile || profileUnchanged}
+            >
+              {savingProfile ? <Loader2 size={14} className="spin" /> : <Save size={14} />}
+              <span>{savingProfile ? "Saving..." : "Save Profile"}</span>
+            </button>
           </div>
-          <div>
-            <div style={{ fontSize: "0.78rem", color: "#64748b" }}>Account Role</div>
-            <div style={{ fontWeight: 600, textTransform: "capitalize" }}>{user?.role || "—"}</div>
-          </div>
-          <div>
-            <div style={{ fontSize: "0.78rem", color: "#64748b" }}>Member Since</div>
-            <div style={{ fontWeight: 600 }}>{formattedCreatedAt}</div>
-          </div>
-        </div>
-        <p style={{ margin: "0.85rem 0 0", fontSize: "0.8rem", color: "#64748b" }}>
-          Profile attributes are managed by your account record; self-service profile editing is not currently enabled by the backend API.
-        </p>
+        </form>
       </section>
 
       {/* 2. Account & Security */}
@@ -160,25 +354,88 @@ export function SettingsPage() {
           </h4>
           <span className="badge badge-green">Active Session</span>
         </div>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "1rem", flexWrap: "wrap" }}>
-          <div style={{ display: "grid", gap: "0.25rem" }}>
-            <div style={{ fontSize: "0.9rem", fontWeight: 500 }}>
-              Signed in with bearer token authentication
-            </div>
-            <div style={{ fontSize: "0.8rem", color: "#64748b" }}>
-              Signing out revokes your active session token on this device. Password changes require a dedicated backend endpoint.
-            </div>
+
+        <form onSubmit={handleChangePassword} style={{ display: "grid", gap: "0.9rem" }}>
+          <div className="form-grid">
+            <PasswordInputField
+              id="sec-current-password"
+              label="Current Password"
+              value={passwordForm.currentPassword}
+              onChange={(val) => setPasswordForm((p) => ({ ...p, currentPassword: val }))}
+              visible={showPasswords.current}
+              onToggleVisible={() => setShowPasswords((p) => ({ ...p, current: !p.current }))}
+              autoComplete="current-password"
+              minLength={1}
+            />
+            <PasswordInputField
+              id="sec-new-password"
+              label="New Password"
+              value={passwordForm.newPassword}
+              onChange={(val) => setPasswordForm((p) => ({ ...p, newPassword: val }))}
+              visible={showPasswords.next}
+              onToggleVisible={() => setShowPasswords((p) => ({ ...p, next: !p.next }))}
+              autoComplete="new-password"
+              minLength={8}
+            />
+            <PasswordInputField
+              id="sec-confirm-password"
+              label="Confirm New Password"
+              value={passwordForm.confirmPassword}
+              onChange={(val) => setPasswordForm((p) => ({ ...p, confirmPassword: val }))}
+              visible={showPasswords.confirm}
+              onToggleVisible={() => setShowPasswords((p) => ({ ...p, confirm: !p.confirm }))}
+              autoComplete="new-password"
+              minLength={8}
+            />
           </div>
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={handleSignOut}
-            disabled={signingOut}
+
+          {passwordFeedback.text && (
+            <div
+              className={`alert ${passwordFeedback.type === "error" ? "alert-error" : "alert-info"}`}
+              role={passwordFeedback.type === "error" ? "alert" : "status"}
+              style={{ marginBottom: 0 }}
+            >
+              {passwordFeedback.type === "error" ? <AlertCircle size={17} /> : <CheckCircle2 size={17} />}
+              <span>{passwordFeedback.text}</span>
+            </div>
+          )}
+
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: "0.75rem",
+              flexWrap: "wrap",
+              paddingTop: "0.25rem",
+              borderTop: "1px solid #e2e8f0",
+            }}
           >
-            <LogOut size={14} />
-            <span>{signingOut ? "Signing out..." : "Sign Out"}</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={handleSignOut}
+              disabled={signingOut}
+            >
+              <LogOut size={14} />
+              <span>{signingOut ? "Signing out..." : "Sign Out"}</span>
+            </button>
+
+            <button
+              type="submit"
+              className="btn btn-primary btn-sm"
+              disabled={
+                changingPassword ||
+                !passwordForm.currentPassword ||
+                !passwordForm.newPassword ||
+                !passwordForm.confirmPassword
+              }
+            >
+              {changingPassword ? <Loader2 size={14} className="spin" /> : <Lock size={14} />}
+              <span>{changingPassword ? "Updating Password..." : "Update Password"}</span>
+            </button>
+          </div>
+        </form>
       </section>
 
       {/* 3. Preferences */}

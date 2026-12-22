@@ -1,11 +1,16 @@
-"""ChromaDB persistent vector store manager for semantic document retrieval."""
+"""ChromaDB persistent vector store manager with MongoDB-backed re-hydration."""
 
 from functools import lru_cache
+import logging
+import os
 from pathlib import Path
 from typing import Any
 
 import chromadb
 
+from app.core.config import get_settings
+
+logger = logging.getLogger(__name__)
 BACKEND_DIR = Path(__file__).resolve().parents[2]
 DEFAULT_CHROMA_DIR = BACKEND_DIR / "chroma_db"
 COLLECTION_NAME = "pm_copilot_chunks"
@@ -18,7 +23,8 @@ class VectorStoreManager:
         if in_memory:
             self._client = chromadb.Client()
         else:
-            target = persist_dir or DEFAULT_CHROMA_DIR
+            env_dir = (persist_dir or get_settings().CHROMA_PERSIST_DIR or "").strip() if persist_dir is None else str(persist_dir)
+            target = Path(env_dir) if env_dir else DEFAULT_CHROMA_DIR
             target.mkdir(parents=True, exist_ok=True)
             self._client = chromadb.PersistentClient(path=str(target))
         self._collection = self._client.get_or_create_collection(
@@ -41,6 +47,67 @@ class VectorStoreManager:
             documents=texts,
             metadatas=metadatas,
         )
+
+    def count(self) -> int:
+        """Return total indexed vector count in the active ChromaDB collection."""
+        return int(self._collection.count())
+
+    def missing_ids(self, chunk_ids: list[str]) -> set[str]:
+        """Return subset of chunk_ids not currently present in ChromaDB."""
+        if not chunk_ids:
+            return set()
+        if self._collection.count() == 0:
+            return set(chunk_ids)
+        existing = self._collection.get(ids=chunk_ids, include=[])
+        present = set(existing.get("ids") or [])
+        return set(chunk_ids) - present
+
+    async def sync_missing_from_db(
+        self,
+        db: Any,
+        *,
+        owner_id: str | None = None,
+        project_id: str | None = None,
+    ) -> int:
+        """Re-hydrate ChromaDB vectors from persisted MongoDB document_chunks if any are missing."""
+        if db is None:
+            return 0
+        query: dict[str, Any] = {}
+        if owner_id:
+            query["owner_id"] = owner_id
+        if project_id:
+            query["project_id"] = project_id
+
+        chunk_docs = await db["document_chunks"].find(query).to_list(None)
+        if not chunk_docs:
+            return 0
+
+        all_ids = [doc["chunk_id"] for doc in chunk_docs]
+        needed_ids = self.missing_ids(all_ids)
+        if not needed_ids:
+            return 0
+
+        to_upsert = [doc for doc in chunk_docs if doc["chunk_id"] in needed_ids]
+        batch_size = 64
+        for start in range(0, len(to_upsert), batch_size):
+            batch = to_upsert[start : start + batch_size]
+            self.add_chunks(
+                chunk_ids=[d["chunk_id"] for d in batch],
+                texts=[d["text"] for d in batch],
+                metadatas=[
+                    {
+                        "document_id": d["document_id"],
+                        "owner_id": d["owner_id"],
+                        "project_id": d["project_id"],
+                        "filename": d["filename"],
+                        "page_number": int(d["page_number"]),
+                        "chunk_index": int(d["chunk_index"]),
+                    }
+                    for d in batch
+                ],
+            )
+        logger.info("Re-hydrated %d ChromaDB vector chunk(s) from MongoDB.", len(to_upsert))
+        return len(to_upsert)
 
     def delete_document_chunks(self, document_id: str, owner_id: str) -> None:
         """Remove all vector entries belonging to a document and owner."""
@@ -105,7 +172,6 @@ class VectorStoreManager:
         for rank, (cid, doc_text, meta, dist) in enumerate(
             zip(ids, docs, metas, distances), start=1
         ):
-            # Cosine distance -> similarity in [0, 1]
             similarity = max(0.0, 1.0 - float(dist))
             hits.append(
                 {
@@ -121,5 +187,6 @@ class VectorStoreManager:
 
 @lru_cache
 def get_vector_store() -> VectorStoreManager:
-    """Return cached VectorStoreManager singleton."""
-    return VectorStoreManager()
+    """Return cached VectorStoreManager singleton configured from CHROMA_PERSIST_DIR."""
+    persist_path = (os.environ.get("CHROMA_PERSIST_DIR") or get_settings().CHROMA_PERSIST_DIR or "").strip()
+    return VectorStoreManager(persist_dir=Path(persist_path) if persist_path else None)

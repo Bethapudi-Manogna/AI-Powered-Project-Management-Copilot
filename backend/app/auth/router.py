@@ -3,13 +3,17 @@
 from datetime import datetime, timezone
 from typing import Any
 
+from bson import ObjectId
 from fastapi import APIRouter, Depends, HTTPException, status
 from pymongo.errors import DuplicateKeyError
 
 from app.auth.dependencies import get_current_auth, get_current_user
 from app.auth.schemas import (
     AuthTokenResponse,
+    ChangePasswordRequest,
+    PasswordChangeResponse,
     UserLoginRequest,
+    UserProfileUpdateRequest,
     UserPublic,
     UserRegisterRequest,
 )
@@ -127,3 +131,74 @@ async def read_current_user(
 ) -> UserPublic:
     """Return the authenticated user's profile."""
     return UserPublic(**current_user)
+
+
+@router.patch("/me", response_model=UserPublic)
+async def update_current_user_profile(
+    payload: UserProfileUpdateRequest,
+    current_user: dict[str, Any] = Depends(get_current_user),
+    db: Any = Depends(get_db),
+) -> UserPublic:
+    """Update editable profile fields for the authenticated user without altering role."""
+    user_oid = ObjectId(current_user["id"])
+    now = datetime.now(timezone.utc)
+    await db["users"].update_one(
+        {"_id": user_oid},
+        {"$set": {"full_name": payload.full_name, "updated_at": now}},
+    )
+    updated_doc = await db["users"].find_one({"_id": user_oid})
+    if updated_doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User account not found.",
+        )
+    return _to_public_user(updated_doc)
+
+
+@router.post("/change-password", response_model=PasswordChangeResponse)
+async def change_password(
+    payload: ChangePasswordRequest,
+    auth_pair: tuple[dict[str, Any], dict[str, Any]] = Depends(get_current_auth),
+    settings: Settings = Depends(get_settings),
+    db: Any = Depends(get_db),
+) -> PasswordChangeResponse:
+    """Verify current password, store a new Argon2 hash, revoke old token, and issue a fresh token."""
+    current_user, token_payload = auth_pair
+    user_oid = ObjectId(current_user["id"])
+    user_doc = await db["users"].find_one({"_id": user_oid})
+    if user_doc is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="User account not found.",
+        )
+
+    if not verify_password(payload.current_password, user_doc["password_hash"]):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+
+    now = datetime.now(timezone.utc)
+    await db["users"].update_one(
+        {"_id": user_oid},
+        {"$set": {"password_hash": hash_password(payload.new_password), "updated_at": now}},
+    )
+
+    expires_at = datetime.fromtimestamp(token_payload["exp"], tz=timezone.utc)
+    await db["revoked_tokens"].update_one(
+        {"jti": token_payload["jti"]},
+        {"$set": {"jti": token_payload["jti"], "expires_at": expires_at}},
+        upsert=True,
+    )
+
+    new_token, _, _ = create_access_token(
+        user_id=current_user["id"],
+        email=user_doc["email"],
+        settings=settings,
+    )
+    return PasswordChangeResponse(
+        message="Password updated successfully. Active session refreshed.",
+        access_token=new_token,
+        expires_in_minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES,
+        user=_to_public_user(user_doc),
+    )

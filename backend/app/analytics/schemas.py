@@ -10,6 +10,7 @@ class DashboardKPIs(BaseModel):
     total_projects: int
     active_projects: int
     total_tasks: int
+    open_tasks: int = 0
     completed_tasks: int
     in_progress_tasks: int
     blocked_tasks: int
@@ -112,6 +113,7 @@ class AnalyticsOverviewResponse(BaseModel):
     status_breakdown: list[CountBreakdownItem]
     priority_breakdown: list[CountBreakdownItem]
     risk_distribution: list[CountBreakdownItem]
+    open_risk_distribution: list[CountBreakdownItem] = []
     overdue_by_priority: list[OverduePriorityItem]
     workload_by_assignee: list[WorkloadItem]
     project_progress: list[ProjectProgressItem]

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
+import { resolveApiBase } from "./api/client.js";
 import { AuthProvider } from "./context/AuthContext.jsx";
 import { ToastProvider } from "./context/ToastContext.jsx";
 
@@ -340,6 +341,7 @@ describe("Phase 3 Frontend Shell", () => {
               total_projects: 1,
               active_projects: 1,
               total_tasks: 15,
+              open_tasks: 14,
               completed_tasks: 1,
               in_progress_tasks: 14,
               blocked_tasks: 0,
@@ -353,6 +355,10 @@ describe("Phase 3 Frontend Shell", () => {
             priority_breakdown: [],
             risk_distribution: [
               { label: "Low", count: 1 },
+              { label: "Medium", count: 14 },
+            ],
+            open_risk_distribution: [
+              { label: "Low", count: 0 },
               { label: "Medium", count: 14 },
             ],
             overdue_by_priority: [],
@@ -486,10 +492,23 @@ describe("Phase 3 Frontend Shell", () => {
 });
 
 describe("Stage 2 UI Refinements & Core Pages", () => {
-  it("renders redesigned SettingsPage with 5 sections, hides internals by default, and surfaces health failures", async () => {
+  it("renders SettingsPage with editable profile, password change validation, preferences, and collapsed diagnostics", async () => {
     localStorage.setItem("pm_copilot_token", "fake-jwt-token");
-    vi.spyOn(globalThis, "fetch").mockImplementation(async (url) => {
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (url, init) => {
       const target = String(url);
+      if (target.endsWith("/auth/me") && init?.method === "PATCH") {
+        const body = JSON.parse(String(init.body || "{}"));
+        return new Response(
+          JSON.stringify({
+            id: "u1",
+            full_name: body.full_name,
+            email: "manogna@example.com",
+            role: "researcher",
+            created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
       if (target.endsWith("/auth/me")) {
         return new Response(
           JSON.stringify({
@@ -498,6 +517,31 @@ describe("Stage 2 UI Refinements & Core Pages", () => {
             email: "manogna@example.com",
             role: "researcher",
             created_at: "2026-12-07T00:00:00Z",
+          }),
+          { status: 200, headers: { "content-type": "application/json" } }
+        );
+      }
+      if (target.endsWith("/auth/change-password") && init?.method === "POST") {
+        const body = JSON.parse(String(init.body || "{}"));
+        if (body.current_password === "WrongPass!") {
+          return new Response(JSON.stringify({ detail: "Current password is incorrect." }), {
+            status: 400,
+            headers: { "content-type": "application/json" },
+          });
+        }
+        return new Response(
+          JSON.stringify({
+            message: "Password updated successfully. Active session refreshed.",
+            access_token: "rotated-jwt-token",
+            token_type: "bearer",
+            expires_in_minutes: 60,
+            user: {
+              id: "u1",
+              full_name: "Manogna Updated",
+              email: "manogna@example.com",
+              role: "researcher",
+              created_at: "2026-12-07T00:00:00Z",
+            },
           }),
           { status: 200, headers: { "content-type": "application/json" } }
         );
@@ -533,10 +577,41 @@ describe("Stage 2 UI Refinements & Core Pages", () => {
     expect(screen.getByRole("heading", { name: /^Service Availability$/i })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: /^Advanced System Information$/i })).toBeInTheDocument();
 
+    // Profile name edit & persistence
+    const nameInput = screen.getByLabelText(/Full Name/i);
+    fireEvent.change(nameInput, { target: { value: "Manogna Updated" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save Profile/i }));
+    expect(await screen.findByText(/Profile name saved\./i)).toBeInTheDocument();
+    expect(screen.getByText("Manogna Updated")).toBeInTheDocument();
+
+    // Password visibility toggle + mismatch client validation
+    const curPwInput = screen.getByLabelText(/^Current Password$/i);
+    const newPwInput = screen.getByLabelText(/^New Password$/i);
+    const confirmPwInput = screen.getByLabelText(/^Confirm New Password$/i);
+    expect(curPwInput).toHaveAttribute("type", "password");
+    fireEvent.click(screen.getByRole("button", { name: /Show current password/i }));
+    expect(curPwInput).toHaveAttribute("type", "text");
+
+    fireEvent.change(curPwInput, { target: { value: "WrongPass!" } });
+    fireEvent.change(newPwInput, { target: { value: "NewStrongPass123!" } });
+    fireEvent.change(confirmPwInput, { target: { value: "DifferentPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /Update Password/i }));
+    expect(await screen.findByText(/New password and confirmation do not match\./i)).toBeInTheDocument();
+
+    // Server current password error feedback
+    fireEvent.change(confirmPwInput, { target: { value: "NewStrongPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /Update Password/i }));
+    expect((await screen.findAllByText(/Current password is incorrect\./i)).length).toBeGreaterThanOrEqual(1);
+
+    // Valid password change updates stored JWT cleanly
+    fireEvent.change(curPwInput, { target: { value: "OldStrongPass123!" } });
+    fireEvent.click(screen.getByRole("button", { name: /Update Password/i }));
+    expect((await screen.findAllByText(/Password updated successfully/i)).length).toBeGreaterThanOrEqual(1);
+    expect(localStorage.getItem("pm_copilot_token")).toBe("rotated-jwt-token");
+
     // Actual service error is surfaced cleanly in Service Availability
     const alerts = await screen.findAllByText(/Service health probe failed/i);
     expect(alerts.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("alert")).toHaveTextContent(/Service health probe failed/i);
 
     // Internal implementation details stay hidden until Advanced System Information is expanded
     expect(screen.queryByText(/FastAPI Backend/i)).not.toBeInTheDocument();
@@ -846,5 +921,16 @@ describe("Stage 2 UI Refinements & Core Pages", () => {
     expect(screen.getByText(/AI Project Management/i)).toBeInTheDocument();
     expect(screen.queryByText(/MongoDB Atlas/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/v0\.7\.0/i)).not.toBeInTheDocument();
+  });
+
+  it("normalizes production API URLs across Vercel and local proxy modes", () => {
+    expect(resolveApiBase("")).toBe("/api/v1");
+    expect(resolveApiBase("/api/v1/")).toBe("/api/v1");
+    expect(resolveApiBase("https://pm-copilot-backend.onrender.com")).toBe(
+      "https://pm-copilot-backend.onrender.com/api/v1"
+    );
+    expect(resolveApiBase("https://pm-copilot-backend.onrender.com/api/v1/")).toBe(
+      "https://pm-copilot-backend.onrender.com/api/v1"
+    );
   });
 });

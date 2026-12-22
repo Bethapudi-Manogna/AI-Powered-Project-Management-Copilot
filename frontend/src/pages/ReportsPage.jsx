@@ -137,18 +137,30 @@ export function ReportsPage() {
 
   const kpis = overview?.kpis;
   const ganttList = overview?.gantt_timeline || [];
+  const backendOpenDist = overview?.open_risk_distribution || [];
+  const hasBackendOpenDist = backendOpenDist.length > 0;
   const hasFullTaskPopulation = Boolean(
     kpis && kpis.total_tasks > 0 && ganttList.length === kpis.total_tasks
   );
+  const canComputeOpenScope = hasBackendOpenDist || hasFullTaskPopulation;
   const openTasksList = hasFullTaskPopulation
     ? ganttList.filter((t) => t.status !== "completed")
     : [];
+  const openTaskCount = kpis
+    ? kpis.open_tasks ??
+      (hasBackendOpenDist
+        ? backendOpenDist.reduce((sum, item) => sum + item.count, 0)
+        : Math.max(0, kpis.total_tasks - kpis.completed_tasks))
+    : 0;
   const activeRiskPopulation =
-    hasFullTaskPopulation && riskPopulation === "open" ? "open" : "all";
+    canComputeOpenScope && riskPopulation === "open" ? "open" : "all";
 
   const riskChartData = (() => {
     if (!overview) return [];
     if (activeRiskPopulation === "open") {
+      if (hasBackendOpenDist) {
+        return backendOpenDist.filter((r) => r.count > 0);
+      }
       const counts = { Low: 0, Medium: 0, High: 0, Critical: 0 };
       openTasksList.forEach((t) => {
         if (counts[t.risk_level] !== undefined) {
@@ -166,8 +178,8 @@ export function ReportsPage() {
     if (!kpis || kpis.total_tasks === 0) return "";
     if (activeRiskPopulation === "open") {
       return kpis.completed_tasks > 0
-        ? `Open tasks (${openTasksList.length}) · ${kpis.completed_tasks} completed excluded`
-        : `Open tasks (${openTasksList.length})`;
+        ? `Open tasks (${openTaskCount}) · ${kpis.completed_tasks} completed excluded`
+        : `Open tasks (${openTaskCount})`;
     }
     return `All tasks (${kpis.total_tasks})`;
   })();
@@ -380,14 +392,14 @@ export function ReportsPage() {
                     </span>
                   )}
                 </div>
-                {hasFullTaskPopulation && kpis.completed_tasks > 0 && (
+                {canComputeOpenScope && kpis.completed_tasks > 0 && (
                   <div style={{ display: "flex", gap: "0.3rem" }}>
                     <button
                       type="button"
                       className={`btn btn-sm ${activeRiskPopulation === "open" ? "btn-primary" : "btn-secondary"}`}
                       onClick={() => setRiskPopulation("open")}
                     >
-                      Open ({openTasksList.length})
+                      Open ({openTaskCount})
                     </button>
                     <button
                       type="button"
